@@ -11,11 +11,29 @@
         <h2 class="selected-lesson-title">
             <i class="fas fa-book-open"></i> Practicing: {{ selected_lesson.title }}
         </h2>
-        <div class="selected-lesson-content">
+        <div class="selected-lesson-content scroll-box">
             <p>{{ selected_lesson.content }}</p>
         </div>
     </div>
     {% endif %}
+
+    <div class="card" style="margin-bottom: 1.75rem;">
+        <div class="card-header">
+            <div>
+                <div class="card-title">How this recording screen works</div>
+                <p style="margin: 0; font-size: 0.9rem; color: var(--text-3);">
+                    Use this page to record your speech so Lexi‑Stream can analyse your pronunciation and fluency.
+                </p>
+            </div>
+        </div>
+        <ol style="margin: 0; padding-left: 1.25rem; color: var(--text-2); font-size: 0.9rem; line-height: 1.7;">
+            <li><strong>Allow microphone access</strong> when your browser asks &mdash; this is required for recording.</li>
+            <li><strong>Click “Start Recording”</strong> and begin speaking (ideally the text shown above or another practice sentence).</li>
+            <li><strong>Watch the timer</strong> so you have a sense of how long you’ve been speaking.</li>
+            <li><strong>Click “Stop Recording”</strong> when you are finished; a playback player will appear so you can listen back.</li>
+            <li><strong>Save the recording</strong> when prompted so it can be analysed and appear in your progress and reviews.</li>
+        </ol>
+    </div>
     
     <div class="record-card">
         <div class="recorder-section">
@@ -32,7 +50,12 @@
                 <div id="recordingStatus" class="status-indicator">
                     <i class="fas fa-circle"></i> Ready to record
                 </div>
-                <div id="timer" class="timer">00:00</div>
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 0.35rem;">
+                    <div id="timer" class="timer">00:00</div>
+                    <div style="font-size: 0.9rem; color: var(--text-3);">
+                        Score: <strong>?</strong>/5 &mdash; shown after analysis
+                    </div>
+                </div>
             </div>
 
             <audio id="audioPlayback" controls style="display: none; width: 100%; margin-top: 20px;"></audio>
@@ -41,6 +64,9 @@
         <form id="recordForm" method="POST" action="{{ url_for('record') }}" enctype="multipart/form-data" style="display: none;">
             <input type="file" id="audioFile" name="audio" accept="audio/*" required>
             <input type="hidden" id="durationInput" name="duration">
+            {% if selected_lesson %}
+            <input type="hidden" name="lesson_id" value="{{ selected_lesson.id }}">
+            {% endif %}
             <button type="submit" class="btn btn-primary">Save Recording</button>
         </form>
     </div>

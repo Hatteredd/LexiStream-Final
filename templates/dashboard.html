@@ -58,11 +58,11 @@
         </a>
     </div>
 
-    {% if progress_data %}
     <div class="card">
         <div class="card-header">
             <h2 class="card-title">Recent Activity</h2>
         </div>
+        {% if progress_data %}
         <div class="recent-list">
             {% for progress in progress_data[:5] %}
             <div class="recent-item">
@@ -74,7 +74,14 @@
             </div>
             {% endfor %}
         </div>
+        {% else %}
+        <div class="recent-item" style="justify-content: center;">
+            <div class="recent-item-info" style="text-align: center;">
+                <strong>No recent activities at the moment</strong>
+                <span>Once you start recording, your latest practice sessions will appear here.</span>
+            </div>
+        </div>
+        {% endif %}
     </div>
-    {% endif %}
 {% endblock %}
 

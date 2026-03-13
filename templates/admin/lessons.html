@@ -13,6 +13,37 @@
     </a>
 </div>
 
+<div class="card reveal" style="margin-top: 1.75rem;">
+    <form method="GET" action="{{ url_for('admin_lessons') }}" class="admin-filter-row">
+        <div class="admin-filter-group">
+            <label for="category-filter"><i class="fas fa-tags"></i> Category</label>
+            <select id="category-filter" name="category">
+                <option value="all" {% if current_category == 'all' %}selected{% endif %}>All categories</option>
+                {% for cat in categories %}
+                <option value="{{ cat }}" {% if current_category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="admin-filter-group">
+            <label for="difficulty-filter"><i class="fas fa-signal"></i> Difficulty</label>
+            <select id="difficulty-filter" name="difficulty">
+                <option value="all" {% if current_difficulty == 'all' %}selected{% endif %}>All levels</option>
+                <option value="Easy" {% if current_difficulty == 'Easy' %}selected{% endif %}>Easy</option>
+                <option value="Medium" {% if current_difficulty == 'Medium' %}selected{% endif %}>Medium</option>
+                <option value="Hard" {% if current_difficulty == 'Hard' %}selected{% endif %}>Hard</option>
+            </select>
+        </div>
+        <div class="admin-filter-actions">
+            <button type="submit" class="btn btn-primary btn-sm">
+                <i class="fas fa-filter"></i> Apply
+            </button>
+            <a href="{{ url_for('admin_lessons') }}" class="btn btn-secondary btn-sm">
+                <i class="fas fa-undo"></i> Reset
+            </a>
+        </div>
+    </form>
+</div>
+
 {% if lessons %}
 <div class="table-container reveal" style="margin-top: 2rem;">
     <div class="card" style="padding: 0; overflow: hidden; border: none;">
@@ -84,6 +115,39 @@
 .badge-danger { background: var(--danger); color: white; }
 .badge-warning { background: var(--peach); color: var(--text-1); }
 .badge-info { background: var(--green-pale); color: var(--green-dark); }
+
+.admin-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 1.5rem;
+    align-items: flex-end;
+}
+.admin-filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 180px;
+}
+.admin-filter-group label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-3);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0;
+}
+.admin-filter-group label i {
+    color: var(--green-base);
+}
+.admin-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-left: auto;
+}
 </style>
 {% endblock %}
 

@@ -75,17 +75,21 @@ class Recording(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     filename = db.Column(db.String(255), nullable=False)
     transcript = db.Column(db.Text)
+    lesson_id = db.Column(db.Integer, db.ForeignKey("lesson.id"), nullable=True)
     ai_feedback = db.Column(db.Text)  # OpenAI-generated feedback on what user said
     words_per_minute = db.Column(db.Float)
     duration_seconds = db.Column(db.Float)
+    score = db.Column(db.Integer)  # Simple 1–5 score for this recording
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     user = db.relationship("User", backref=db.backref("recordings", lazy=True))
+    lesson = db.relationship("Lesson", backref=db.backref("recordings", lazy=True))
 
 
 class Lesson(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
     content = db.Column(db.Text, nullable=False)
+    category = db.Column(db.String(100), nullable=False, default="General")
     difficulty = db.Column(db.String(20), nullable=False)  # Easy, Medium, Hard
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -189,6 +193,34 @@ def calculate_wpm(transcript, duration_seconds):
     word_count = len(transcript.split())
     wpm = (word_count / duration_seconds) * 60
     return round(wpm, 2)
+
+
+def calculate_simple_score(transcript: str, duration_seconds: float, wpm: float) -> int:
+    """
+    Return a simple 1–5 score for a recording.
+
+    This is intentionally lightweight and heuristic-based so we always
+    have a score, even if external AI services are unavailable.
+    """
+    if not transcript or not transcript.strip() or not duration_seconds:
+        return 1
+
+    words = len(transcript.split())
+    if words < 5 or duration_seconds < 3:
+        return 2
+
+    # Target a comfortable reading pace around ~120 wpm.
+    target_wpm = 120.0
+    diff = abs((wpm or 0) - target_wpm)
+
+    if diff <= 20:
+        return 5
+    elif diff <= 40:
+        return 4
+    elif diff <= 60:
+        return 3
+    else:
+        return 2
 
 
 import cohere
@@ -308,11 +340,37 @@ def ensure_schema_upgrades():
 
         if "recording" in tables:
             rec_cols = {c["name"] for c in inspector.get_columns("recording")}
+            alter_statements = []
             if "ai_feedback" not in rec_cols:
-                alter = "ALTER TABLE recording ADD COLUMN ai_feedback TEXT"
+                alter_statements.append(
+                    "ALTER TABLE recording ADD COLUMN ai_feedback TEXT"
+                )
+            if "score" not in rec_cols:
+                alter_statements.append(
+                    "ALTER TABLE recording ADD COLUMN score INTEGER"
+                )
+            if "lesson_id" not in rec_cols:
+                alter_statements.append(
+                    "ALTER TABLE recording ADD COLUMN lesson_id INTEGER"
+                )
+            if alter_statements:
                 with db.engine.begin() as conn:
-                    conn.execute(text(alter))
-                print("Database upgraded: recording.ai_feedback column added")
+                    for stmt in alter_statements:
+                        conn.execute(text(stmt))
+                print("Database upgraded: recording table columns synchronized")
+
+        if "lesson" in tables:
+            lesson_cols = {c["name"] for c in inspector.get_columns("lesson")}
+            alter_statements = []
+            if "category" not in lesson_cols:
+                alter_statements.append(
+                    "ALTER TABLE lesson ADD COLUMN category VARCHAR(100) NOT NULL DEFAULT 'General'"
+                )
+            if alter_statements:
+                with db.engine.begin() as conn:
+                    for stmt in alter_statements:
+                        conn.execute(text(stmt))
+                print("Database upgraded: lesson table columns synchronized")
     except Exception as e:
         # Don't crash the app if inspection fails; print a helpful message.
         print(f"Warning: schema upgrade check failed: {e}")
@@ -657,6 +715,7 @@ def record():
             file.save(filepath)
 
             duration = request.form.get("duration", 0, type=float)
+            lesson_id = request.form.get("lesson_id", type=int)
 
             transcript = None
             try:
@@ -673,8 +732,10 @@ def record():
                 user_id=current_user.id,
                 filename=filename,
                 transcript=transcript or "",
+                lesson_id=lesson_id,
                 words_per_minute=wpm,
                 duration_seconds=duration,
+                score=calculate_simple_score(transcript or "", duration, wpm),
             )
             db.session.add(recording)
             db.session.flush()  # ← THIS LINE FIXES THE DB ISSUE
@@ -1177,8 +1238,33 @@ def admin_dashboard():
 @login_required
 @admin_required
 def admin_lessons():
-    lessons = Lesson.query.order_by(Lesson.difficulty, Lesson.title).all()
-    return render_template("admin/lessons.html", lessons=lessons)
+    category = request.args.get("category", "all")
+    difficulty = request.args.get("difficulty", "all")
+
+    query = Lesson.query
+    if category != "all":
+        query = query.filter_by(category=category)
+    if difficulty != "all":
+        query = query.filter_by(difficulty=difficulty)
+
+    lessons = query.order_by(Lesson.difficulty, Lesson.title).all()
+
+    # Distinct list of categories for filter dropdown
+    category_rows = (
+        db.session.query(Lesson.category)
+        .distinct()
+        .order_by(Lesson.category)
+        .all()
+    )
+    categories = [row[0] for row in category_rows]
+
+    return render_template(
+        "admin/lessons.html",
+        lessons=lessons,
+        categories=categories,
+        current_category=category,
+        current_difficulty=difficulty,
+    )
 
 
 @app.route("/admin/lessons/add", methods=["GET", "POST"])

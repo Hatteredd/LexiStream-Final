@@ -14,10 +14,6 @@
                     <label for="word">Word *</label>
                     <input type="text" id="word" name="word" required>
                 </div>
-                <div class="form-group">
-                    <label for="phonetic">Phonetic</label>
-                    <input type="text" id="phonetic" name="phonetic" placeholder="e.g., /ˈwɜrd/">
-                </div>
             </div>
             <div class="form-group">
                 <label for="definition">Definition</label>
@@ -51,9 +47,6 @@
                         </a>
                     </div>
                 </div>
-                {% if word.phonetic %}
-                <p class="vocab-phonetic">{{ word.phonetic }}</p>
-                {% endif %}
                 {% if word.definition %}
                 <p class="vocab-definition">{{ word.definition }}</p>
                 {% endif %}

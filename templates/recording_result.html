@@ -12,6 +12,16 @@
             <h3>Recording #{{ recording.id }}</h3>
             <span class="recording-date">{{ recording.created_at.strftime('%B %d, %Y at %H:%M') }}</span>
         </div>
+
+        {% if recording.lesson %}
+        <div class="result-section practiced-lesson">
+            <h4><i class="fas fa-book-open"></i> Lesson you practiced</h4>
+            <div class="result-content scroll-box">
+                <h5 style="margin-top: 0;">{{ recording.lesson.title }}</h5>
+                <p>{{ recording.lesson.content }}</p>
+            </div>
+        </div>
+        {% endif %}
         <div class="recording-stats">
             <div class="stat-badge">
                 <i class="fas fa-tachometer-alt"></i> {{ recording.words_per_minute }} WPM
@@ -19,11 +29,16 @@
             <div class="stat-badge">
                 <i class="fas fa-clock"></i> {{ "%.1f"|format(recording.duration_seconds) }}s
             </div>
+            {% if recording.score is not none %}
+            <div class="stat-badge">
+                <i class="fas fa-star"></i> {{ recording.score }}/5
+            </div>
+            {% endif %}
         </div>
 
         <div class="result-section what-you-said">
             <h4><i class="fas fa-quote-left"></i> What you said</h4>
-            <div class="result-content">
+            <div class="result-content scroll-box">
                 {% if recording.transcript %}
                 <p>{{ recording.transcript }}</p>
                 {% else %}
@@ -32,10 +47,22 @@
             </div>
         </div>
 
+        <div class="result-section">
+            <h4><i class="fas fa-play-circle"></i> Listen to your recording</h4>
+            <div class="result-content">
+                <audio
+                    controls
+                    style="width: 100%; margin-top: 0.4rem;"
+                    src="{{ url_for('uploaded_file', filename='recordings/' + recording.filename) }}">
+                    Your browser does not support audio playback.
+                </audio>
+            </div>
+        </div>
+
         {% if recording.ai_feedback %}
         <div class="result-section ai-feedback">
             <h4><i class="fas fa-robot"></i> AI feedback</h4>
-            <div class="result-content ai-feedback-text">
+            <div class="result-content ai-feedback-text scroll-box">
                 <p>{{ recording.ai_feedback }}</p>
                 <button class="btn btn-secondary" type="button" style="margin-top: 10px;" onclick='speakWord({{ recording.ai_feedback|tojson }})'>
                     <i class="fas fa-volume-up"></i> Hear this feedback
@@ -52,6 +79,9 @@
         {% endif %}
 
         <div class="recording-actions btn-group">
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Finish &amp; go back
+            </a>
             <a href="{{ url_for('record') }}" class="btn btn-primary">
                 <i class="fas fa-microphone"></i> Record again
             </a>

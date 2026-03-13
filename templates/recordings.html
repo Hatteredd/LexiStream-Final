@@ -21,6 +21,11 @@
                 <div class="stat-badge">
                     <i class="fas fa-clock"></i> {{ "%.1f"|format(recording.duration_seconds) }}s
                 </div>
+                {% if recording.score is not none %}
+                <div class="stat-badge">
+                    <i class="fas fa-star"></i> {{ recording.score }}/5
+                </div>
+                {% endif %}
             </div>
             {% if recording.transcript %}
             <div class="recording-transcript">

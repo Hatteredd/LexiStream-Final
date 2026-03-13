@@ -34,40 +34,75 @@
                 <div class="nav-right">
                     {% if current_user.is_authenticated %}
                         <div class="nav-links">
-                            {% if current_user.is_admin or current_user.role == 'admin' %}
+                            {% set is_admin = current_user.is_admin or current_user.role == 'admin' %}
+                            {% set on_admin = request.endpoint and request.endpoint.startswith('admin_') %}
+
+                            {% if is_admin %}
                                 <a href="{{ url_for('admin_dashboard') }}" class="nav-link {% if request.endpoint == 'admin_dashboard' %}active{% endif %}">
                                     <i class="fas fa-user-shield"></i> Admin
                                 </a>
-                            {% endif %}
-                            
-                            <a href="{{ url_for('record') }}" class="nav-link {% if request.endpoint == 'record' %}active{% endif %}">Record</a>
-                            <a href="{{ url_for('lessons') }}" class="nav-link {% if request.endpoint == 'lessons' %}active{% endif %}">Lessons</a>
-                            
-                            <div class="nav-dropdown">
-                                <button class="nav-dropdown-btn nav-link">
-                                    Tools
-                                    <i class="fas fa-chevron-down nav-chevron"></i>
-                                </button>
-                                <div class="nav-dropdown-content">
-                                    <a href="{{ url_for('dictionary') }}"><i class="fas fa-book"></i> Dictionary</a>
-                                    <a href="{{ url_for('grammar_checker') }}"><i class="fas fa-spell-check"></i> Grammar Checker</a>
-                                    <a href="{{ url_for('pronunciation') }}"><i class="fas fa-headphones-alt"></i> Pronunciation</a>
-                                </div>
-                            </div>
 
-                            <div class="nav-dropdown">
-                                <button class="nav-dropdown-btn nav-link">
-                                    Progress
-                                    <i class="fas fa-chevron-down nav-chevron"></i>
-                                </button>
-                                <div class="nav-dropdown-content">
-                                    <a href="{{ url_for('recordings') }}"><i class="fas fa-microphone"></i> My Recordings</a>
-                                    <a href="{{ url_for('progress') }}"><i class="fas fa-chart-line"></i> Analytics</a>
-                                    <a href="{{ url_for('vocabulary') }}"><i class="fas fa-bookmark"></i> Vocabulary</a>
-                                    <a href="{{ url_for('goals') }}"><i class="fas fa-bullseye"></i> Goals</a>
-                                    <a href="{{ url_for('reviews') }}"><i class="fas fa-star"></i> Reviews</a>
+                                {# When viewing admin pages, hide user-facing nav like Record/Tools/Progress #}
+                                {% if not on_admin %}
+                                    <a href="{{ url_for('record') }}" class="nav-link {% if request.endpoint == 'record' %}active{% endif %}">Record</a>
+                                    <a href="{{ url_for('lessons') }}" class="nav-link {% if request.endpoint == 'lessons' %}active{% endif %}">Lessons</a>
+                                    
+                                    <div class="nav-dropdown">
+                                        <button class="nav-dropdown-btn nav-link">
+                                            Tools
+                                            <i class="fas fa-chevron-down nav-chevron"></i>
+                                        </button>
+                                        <div class="nav-dropdown-content">
+                                            <a href="{{ url_for('dictionary') }}"><i class="fas fa-book"></i> Dictionary</a>
+                                            <a href="{{ url_for('grammar_checker') }}"><i class="fas fa-spell-check"></i> Grammar Checker</a>
+                                            <a href="{{ url_for('pronunciation') }}"><i class="fas fa-headphones-alt"></i> Pronunciation</a>
+                                        </div>
+                                    </div>
+
+                                    <div class="nav-dropdown">
+                                        <button class="nav-dropdown-btn nav-link">
+                                            Progress
+                                            <i class="fas fa-chevron-down nav-chevron"></i>
+                                        </button>
+                                        <div class="nav-dropdown-content">
+                                            <a href="{{ url_for('recordings') }}"><i class="fas fa-microphone"></i> My Recordings</a>
+                                            <a href="{{ url_for('progress') }}"><i class="fas fa-chart-line"></i> Analytics</a>
+                                            <a href="{{ url_for('vocabulary') }}"><i class="fas fa-bookmark"></i> Vocabulary</a>
+                                            <a href="{{ url_for('goals') }}"><i class="fas fa-bullseye"></i> Goals</a>
+                                            <a href="{{ url_for('reviews') }}"><i class="fas fa-star"></i> Reviews</a>
+                                        </div>
+                                    </div>
+                                {% endif %}
+                            {% else %}
+                                <a href="{{ url_for('record') }}" class="nav-link {% if request.endpoint == 'record' %}active{% endif %}">Record</a>
+                                <a href="{{ url_for('lessons') }}" class="nav-link {% if request.endpoint == 'lessons' %}active{% endif %}">Lessons</a>
+                                
+                                <div class="nav-dropdown">
+                                    <button class="nav-dropdown-btn nav-link">
+                                        Tools
+                                        <i class="fas fa-chevron-down nav-chevron"></i>
+                                    </button>
+                                    <div class="nav-dropdown-content">
+                                        <a href="{{ url_for('dictionary') }}"><i class="fas fa-book"></i> Dictionary</a>
+                                        <a href="{{ url_for('grammar_checker') }}"><i class="fas fa-spell-check"></i> Grammar Checker</a>
+                                        <a href="{{ url_for('pronunciation') }}"><i class="fas fa-headphones-alt"></i> Pronunciation</a>
+                                    </div>
                                 </div>
-                            </div>
+
+                                <div class="nav-dropdown">
+                                    <button class="nav-dropdown-btn nav-link">
+                                        Progress
+                                        <i class="fas fa-chevron-down nav-chevron"></i>
+                                    </button>
+                                    <div class="nav-dropdown-content">
+                                        <a href="{{ url_for('recordings') }}"><i class="fas fa-microphone"></i> My Recordings</a>
+                                        <a href="{{ url_for('progress') }}"><i class="fas fa-chart-line"></i> Analytics</a>
+                                        <a href="{{ url_for('vocabulary') }}"><i class="fas fa-bookmark"></i> Vocabulary</a>
+                                        <a href="{{ url_for('goals') }}"><i class="fas fa-bullseye"></i> Goals</a>
+                                        <a href="{{ url_for('reviews') }}"><i class="fas fa-star"></i> Reviews</a>
+                                    </div>
+                                </div>
+                            {% endif %}
                         </div>
 
                     <div class="nav-divider"></div>
@@ -121,12 +156,19 @@
                                 ></i
                                 >Edit Profile</a
                             >
+                            <a href="{{ url_for('logout') }}" class="btn-logout"
+                                ><i
+                                    class="fas fa-sign-out-alt"
+                                    style="
+                                        width: 1.1em;
+                                        margin-right: 0.4rem;
+                                        opacity: 0.7;
+                                    "
+                                ></i
+                                >Logout</a
+                            >
                         </div>
                     </div>
-
-                    <a href="{{ url_for('logout') }}" class="btn-logout"
-                        >Logout</a
-                    >
                     {% else %}
                     <a href="{{ url_for('login') }}" class="btn-text">Login</a>
                     <a href="{{ url_for('register') }}" class="btn-sm"

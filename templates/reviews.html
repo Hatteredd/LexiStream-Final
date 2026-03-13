@@ -26,6 +26,14 @@
                     <p><strong>Transcript:</strong> {{ recording.transcript[:200] }}{% if recording.transcript|length > 200 %}...{% endif %}</p>
                 </div>
                 {% endif %}
+                <div class="review-audio" style="margin-top: 0.5rem;">
+                    <audio
+                        controls
+                        style="width: 100%;"
+                        src="{{ url_for('uploaded_file', filename='recordings/' + recording.filename) }}">
+                        Your browser does not support audio playback.
+                    </audio>
+                </div>
                 <div class="review-actions">
                     <a href="{{ url_for('review_recording', recording_id=recording.id) }}" class="btn btn-primary">
                         <i class="fas fa-comment-dots"></i> Add Review
