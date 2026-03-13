@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Lessons - Lexi-Stream{% endblock %}
+
+{% block content %}
+<div class="lessons-container">
+    <h1 class="page-title"><i class="fas fa-book"></i> Personalized Lesson Plan</h1>
+    
+    <div class="filter-section">
+        <h3>Filter by Difficulty:</h3>
+        <div class="filter-buttons">
+            <a href="{{ url_for('lessons', difficulty='all') }}" 
+               class="filter-btn {% if current_difficulty == 'all' %}active{% endif %}">All</a>
+            <a href="{{ url_for('lessons', difficulty='Easy') }}" 
+               class="filter-btn {% if current_difficulty == 'Easy' %}active{% endif %}">Easy</a>
+            <a href="{{ url_for('lessons', difficulty='Medium') }}" 
+               class="filter-btn {% if current_difficulty == 'Medium' %}active{% endif %}">Medium</a>
+            <a href="{{ url_for('lessons', difficulty='Hard') }}" 
+               class="filter-btn {% if current_difficulty == 'Hard' %}active{% endif %}">Hard</a>
+        </div>
+    </div>
+
+    {% if lessons %}
+    <div class="lessons-grid">
+        {% for lesson in lessons %}
+        <div class="lesson-card">
+            <div class="lesson-difficulty difficulty-{{ lesson.difficulty.lower() }}">
+                {{ lesson.difficulty }}
+            </div>
+            <h3>{{ lesson.title }}</h3>
+            <div class="lesson-content">
+                <p>{{ lesson.content }}</p>
+            </div>
+            <div class="lesson-full-content" style="display: none;">
+                {{ lesson.content }}
+            </div>
+            <div class="lesson-actions btn-group">
+                <button type="button" class="btn btn-outline lesson-view-btn">
+                    <i class="fas fa-book-open"></i> View Lesson
+                </button>
+                <button class="btn btn-primary" onclick='speakWord({{ lesson.content|tojson }})'>
+                    <i class="fas fa-volume-up"></i> Read Aloud
+                </button>
+                <a href="{{ url_for('record', lesson_id=lesson.id) }}" class="btn btn-secondary">
+                    <i class="fas fa-microphone"></i> Practice
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <i class="fas fa-book-open"></i>
+        <h3>No lessons found</h3>
+        <p>Lessons will appear here based on your selected difficulty level.</p>
+    </div>
+    {% endif %}
+
+    <!-- Lesson modal -->
+    <div id="lessonModal" class="lesson-modal" aria-hidden="true">
+        <div class="lesson-modal-backdrop"></div>
+        <div class="lesson-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="lessonModalTitle">
+            <button type="button" class="lesson-modal-close" aria-label="Close lesson">
+                <i class="fas fa-times"></i>
+            </button>
+            <h2 id="lessonModalTitle" class="lesson-modal-title"></h2>
+            <div class="lesson-modal-body"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+

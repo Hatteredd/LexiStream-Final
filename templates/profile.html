@@ -1,0 +1,491 @@
+{% extends "base.html" %} {% block title %}My Profile - Lexi-Stream{% endblock
+%} {% block content %}
+<div class="profile-page-container">
+    <!-- ── Profile Hero Card ─────────────────────────────────── -->
+    <div class="card profile-hero-card">
+        <div class="profile-hero-inner">
+            <!-- Avatar -->
+            <div class="profile-avatar-col">
+                {% if user.avatar_url %}
+                <img
+                    src="{{ user.avatar_url }}"
+                    alt="Profile photo of {{ user.display_name or user.username }}"
+                    class="profile-avatar-img"
+                    id="profileAvatarImg"
+                    onerror="
+                        this.style.display = 'none';
+                        document.getElementById(
+                            'profileAvatarInitials',
+                        ).style.display = 'flex';
+                    "
+                />
+                <div
+                    class="profile-avatar-initials"
+                    id="profileAvatarInitials"
+                    style="display: none"
+                >
+                    {{ (user.display_name or user.username)[:1] | upper }}
+                </div>
+                {% else %}
+                <div class="profile-avatar-initials" id="profileAvatarInitials">
+                    {{ (user.display_name or user.username)[:1] | upper }}
+                </div>
+                {% endif %}
+
+                <div class="profile-member-since">
+                    <i class="fas fa-calendar-alt"></i>
+                    Member since {{ user.created_at.strftime('%B %Y') }}
+                </div>
+
+                <a
+                    href="{{ url_for('edit_profile') }}"
+                    class="btn btn-secondary btn-sm profile-edit-btn"
+                >
+                    <i class="fas fa-pen"></i> Edit Profile
+                </a>
+            </div>
+
+            <!-- Info -->
+            <div class="profile-info-col">
+                <div class="profile-name-row">
+                    <h2 class="profile-display-name">
+                        {{ user.display_name or user.username }}
+                    </h2>
+                    {% if user.is_admin or user.role == 'admin' %}
+                    <span class="badge badge-admin">
+                        <i class="fas fa-shield-alt"></i> Admin
+                    </span>
+                    {% endif %}
+                </div>
+
+                <p class="profile-username-email">
+                    <span><i class="fas fa-at"></i> {{ user.username }}</span>
+                    <span class="profile-dot">·</span>
+                    <span
+                        ><i class="fas fa-envelope"></i> {{ user.email }}</span
+                    >
+                </p>
+
+                {% if user.bio %}
+                <div class="profile-bio">
+                    <p>{{ user.bio }}</p>
+                </div>
+                {% endif %} {% if user.location %}
+                <p class="profile-location">
+                    <i class="fas fa-map-marker-alt"></i>
+                    {{ user.location }}
+                </p>
+                {% endif %}
+
+                <hr class="profile-divider" />
+
+                <!-- Stats Row -->
+                <div class="profile-stats-row">
+                    <div class="profile-stat-item">
+                        <span class="profile-stat-value"
+                            >{{ user.recordings | length }}</span
+                        >
+                        <span class="profile-stat-label">
+                            <i class="fas fa-microphone"></i> Recordings
+                        </span>
+                    </div>
+                    <div class="profile-stat-item">
+                        <span class="profile-stat-value"
+                            >{{ user.vocabulary | length }}</span
+                        >
+                        <span class="profile-stat-label">
+                            <i class="fas fa-book"></i> Vocab Words
+                        </span>
+                    </div>
+                    <div class="profile-stat-item">
+                        <span class="profile-stat-value"
+                            >{{ user.reviews_given | length }}</span
+                        >
+                        <span class="profile-stat-label">
+                            <i class="fas fa-star"></i> Reviews Given
+                        </span>
+                    </div>
+                    <div class="profile-stat-item">
+                        <span class="profile-stat-value"
+                            >{{ user.progress | length }}</span
+                        >
+                        <span class="profile-stat-label">
+                            <i class="fas fa-chart-line"></i> Progress Logs
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Recent Recordings ─────────────────────────────────── -->
+    {% if user.recordings %}
+    <div class="card profile-section-card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="fas fa-microphone-alt"></i> Recent Recordings
+            </h3>
+            <a
+                href="{{ url_for('recordings') }}"
+                class="btn btn-secondary btn-sm"
+            >
+                View All
+            </a>
+        </div>
+        <div class="profile-recordings-list">
+            {% for rec in user.recordings | sort(attribute='created_at',
+            reverse=True) | list %} {% if loop.index <= 5 %}
+            <div class="profile-rec-item">
+                <div class="profile-rec-icon">
+                    <i class="fas fa-waveform-lines"></i>
+                </div>
+                <div class="profile-rec-info">
+                    <strong>{{ rec.filename }}</strong>
+                    <span
+                        >{{ rec.created_at.strftime('%d %b %Y, %H:%M') }}</span
+                    >
+                </div>
+                <div class="profile-rec-meta">
+                    {% if rec.words_per_minute %}
+                    <span class="stat-badge">
+                        <i class="fas fa-tachometer-alt"></i>
+                        {{ rec.words_per_minute | round(1) }} WPM
+                    </span>
+                    {% endif %}
+                    <a
+                        href="{{ url_for('recording_result', recording_id=rec.id) }}"
+                        class="btn btn-sm btn-outline"
+                    >
+                        <i class="fas fa-eye"></i> View
+                    </a>
+                </div>
+            </div>
+            {% endif %} {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <div class="card profile-section-card">
+        <div class="empty-state" style="padding: 2.5rem 1rem">
+            <i class="fas fa-microphone-slash"></i>
+            <h3>No recordings yet</h3>
+            <p>Head over to the recorder to make your first recording.</p>
+            <a
+                href="{{ url_for('record') }}"
+                class="btn btn-primary"
+                style="margin-top: 1rem"
+            >
+                <i class="fas fa-microphone"></i> Start Recording
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %} {% block scripts %}
+<style>
+    /* ── Profile Page Layout ──────────────────────────────────────── */
+    .profile-page-container {
+        max-width: 860px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .profile-hero-card {
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .profile-hero-inner {
+        display: flex;
+        gap: 2.5rem;
+        padding: 2.25rem 2.5rem;
+        flex-wrap: wrap;
+    }
+
+    /* ── Avatar Column ────────────────────────────────────────────── */
+    .profile-avatar-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.75rem;
+        flex: 0 0 160px;
+    }
+
+    .profile-avatar-img {
+        width: 148px;
+        height: 148px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 4px solid var(--green-pale);
+        box-shadow:
+            0 8px 0 rgba(27, 67, 50, 0.18),
+            0 16px 32px rgba(27, 67, 50, 0.12),
+            inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .profile-avatar-initials {
+        width: 148px;
+        height: 148px;
+        border-radius: 50%;
+        background: linear-gradient(
+            145deg,
+            rgba(82, 179, 105, 0.22),
+            rgba(149, 213, 165, 0.15)
+        );
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3.25rem;
+        font-weight: 800;
+        color: var(--green-dark);
+        border: 4px solid var(--green-pale);
+        text-transform: uppercase;
+        letter-spacing: -1px;
+        box-shadow:
+            0 8px 0 rgba(27, 67, 50, 0.18),
+            0 16px 32px rgba(27, 67, 50, 0.12),
+            inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .profile-member-since {
+        font-size: 0.8rem;
+        color: var(--text-3);
+        text-align: center;
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .profile-edit-btn {
+        width: 100%;
+        justify-content: center;
+        text-align: center;
+    }
+
+    /* ── Info Column ──────────────────────────────────────────────── */
+    .profile-info-col {
+        flex: 1 1 300px;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .profile-name-row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.4rem;
+    }
+
+    .profile-display-name {
+        font-size: 1.75rem;
+        font-weight: 800;
+        color: var(--text-1);
+        line-height: 1.2;
+        margin: 0;
+    }
+
+    .profile-username-email {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        color: var(--text-3);
+        font-size: 0.88rem;
+        margin-bottom: 1rem;
+    }
+
+    .profile-username-email i {
+        color: var(--green-base);
+        font-size: 0.78rem;
+    }
+
+    .profile-dot {
+        color: var(--green-pale);
+        font-weight: 700;
+    }
+
+    .profile-bio {
+        background: var(--green-mist);
+        border-left: 3px solid var(--green-base);
+        border-radius: 0 var(--r-sm) var(--r-sm) 0;
+        padding: 0.75rem 1rem;
+        margin-bottom: 0.85rem;
+        font-size: 0.93rem;
+        color: var(--text-2);
+        line-height: 1.6;
+        white-space: pre-line;
+    }
+
+    .profile-location {
+        font-size: 0.9rem;
+        color: var(--text-2);
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .profile-location i {
+        color: var(--green-base);
+    }
+
+    .profile-divider {
+        border: none;
+        border-top: 2px solid var(--green-mist);
+        margin: 1.1rem 0;
+    }
+
+    /* ── Stats Row ────────────────────────────────────────────────── */
+    .profile-stats-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .profile-stat-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        background: var(--surface-tint);
+        border: 1.5px solid var(--green-pale);
+        border-radius: var(--r-md);
+        padding: 0.65rem 1.1rem;
+        min-width: 80px;
+        box-shadow: var(--clay-sm);
+        gap: 0.2rem;
+    }
+
+    .profile-stat-value {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: var(--green-dark);
+        line-height: 1;
+    }
+
+    .profile-stat-label {
+        font-size: 0.72rem;
+        color: var(--text-3);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        white-space: nowrap;
+    }
+
+    .profile-stat-label i {
+        color: var(--green-base);
+    }
+
+    /* ── Recent Recordings ────────────────────────────────────────── */
+    .profile-section-card {
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .profile-section-card .card-header {
+        padding: 1.25rem 1.75rem;
+    }
+
+    .profile-recordings-list {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .profile-rec-item {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.9rem 1.75rem;
+        border-top: 1.5px solid var(--green-mist);
+        transition: background 0.18s ease;
+    }
+
+    .profile-rec-item:hover {
+        background: var(--surface-tint);
+    }
+
+    .profile-rec-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: var(--r-sm);
+        background: rgba(82, 179, 105, 0.13);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--green-base);
+        font-size: 1rem;
+        flex-shrink: 0;
+        border: 1.5px solid var(--green-pale);
+    }
+
+    .profile-rec-info {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+        min-width: 0;
+    }
+
+    .profile-rec-info strong {
+        font-size: 0.9rem;
+        color: var(--text-1);
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .profile-rec-info span {
+        font-size: 0.78rem;
+        color: var(--text-3);
+    }
+
+    .profile-rec-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        flex-shrink: 0;
+    }
+
+    /* ── Responsive ───────────────────────────────────────────────── */
+    @media (max-width: 600px) {
+        .profile-hero-inner {
+            flex-direction: column;
+            align-items: center;
+            padding: 1.75rem 1.25rem;
+            gap: 1.5rem;
+        }
+        .profile-avatar-col {
+            flex: none;
+            width: 100%;
+        }
+        .profile-info-col {
+            width: 100%;
+        }
+        .profile-name-row {
+            justify-content: center;
+        }
+        .profile-display-name {
+            font-size: 1.45rem;
+            text-align: center;
+        }
+        .profile-username-email {
+            justify-content: center;
+        }
+        .profile-stats-row {
+            justify-content: center;
+        }
+        .profile-rec-item {
+            padding: 0.85rem 1rem;
+        }
+        .profile-rec-meta .btn {
+            display: none;
+        }
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Lessons - Admin{% endblock %}
+{% block page_title %}Lesson Management{% endblock %}
+
+{% block content %}
+<div class="admin-header-actions reveal">
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Back to Dashboard
+    </a>
+    <a href="{{ url_for('admin_add_lesson') }}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Add New Lesson
+    </a>
+</div>
+
+{% if lessons %}
+<div class="table-container reveal" style="margin-top: 2rem;">
+    <div class="card" style="padding: 0; overflow: hidden; border: none;">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Difficulty</th>
+                    <th>Words</th>
+                    <th>Date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lesson in lessons %}
+                <tr>
+                    <td><strong>{{ lesson.title }}</strong></td>
+                    <td><span class="category-badge">{{ lesson.category }}</span></td>
+                    <td>
+                        <span class="badge {% if lesson.difficulty == 'Easy' %}badge-info{% elif lesson.difficulty == 'Medium' %}badge-warning{% else %}badge-danger{% endif %}">
+                            {{ lesson.difficulty }}
+                        </span>
+                    </td>
+                    <td>{{ lesson.content.split() | length }}</td>
+                    <td>{{ lesson.created_at.strftime('%Y-%m-%d') }}</td>
+                    <td class="action-buttons">
+                        <a href="{{ url_for('admin_edit_lesson', lesson_id=lesson.id) }}" class="btn btn-sm btn-primary">
+                            <i class="fas fa-edit"></i> Edit
+                        </a>
+                        <a href="{{ url_for('admin_delete_lesson', lesson_id=lesson.id) }}" 
+                           class="btn btn-sm btn-danger"
+                           onclick="return confirm('Are you sure you want to delete this lesson?')">
+                            <i class="fas fa-trash"></i> Delete
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="empty-state reveal">
+    <i class="fas fa-book-open"></i>
+    <h3>No lessons found</h3>
+    <p>Get started by creating your first lesson.</p>
+    <a href="{{ url_for('admin_add_lesson') }}" class="btn btn-primary" style="margin-top: 1rem;">
+        <i class="fas fa-plus"></i> Create Lesson
+    </a>
+</div>
+{% endif %}
+
+<style>
+.category-badge {
+    background: var(--surface-tint);
+    color: var(--text-2);
+    padding: 0.2rem 0.6rem;
+    border-radius: var(--r-sm);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--r-pill);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+.badge-danger { background: var(--danger); color: white; }
+.badge-warning { background: var(--peach); color: var(--text-1); }
+.badge-info { background: var(--green-pale); color: var(--green-dark); }
+</style>
+{% endblock %}
+

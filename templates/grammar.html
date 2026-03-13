@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+
+{% block title %}Grammar Checker - Lexi-Stream{% endblock %}
+
+{% block content %}
+<div class="grammar-container">
+    <h1 class="page-title"><i class="fas fa-spell-check"></i> Grammar & Writing Assistant</h1>
+    
+    <div class="input-section">
+        <form method="POST" action="{{ url_for('grammar_checker') }}" class="grammar-form">
+            <div class="form-group">
+                <label for="text">Enter phrase or sentence to check:</label>
+                <textarea id="text" name="text" rows="5" placeholder="e.g., I has a apple and it taste good." required>{{ text }}</textarea>
+            </div>
+            
+            <div class="format-options">
+                <label>Select Rephrasing Style:</label>
+                <div class="format-grid">
+                    {% for f in ['standard', 'fluent', 'academic', 'formal', 'simple', 'shorten', 'expand'] %}
+                    <label class="format-radio">
+                        <input type="radio" name="format" value="{{ f }}" {% if format_type == f %}checked{% endif %}>
+                        <span class="format-label">{{ f|capitalize }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <button type="submit" class="btn btn-primary check-btn">
+                <i class="fas fa-magic"></i> Check & Rephrase
+            </button>
+        </form>
+    </div>
+
+    {% if error %}
+    <div class="error-state">
+        <i class="fas fa-exclamation-circle"></i>
+        <h3>Something went wrong</h3>
+        <p>{{ error }}</p>
+    </div>
+    {% endif %}
+
+    {% if result %}
+    <div class="results-section">
+        <div class="result-card">
+            <div class="result-header">
+                <h3><i class="fas fa-check-circle"></i> Corrections</h3>
+            </div>
+            <div class="result-body">
+                <div class="original-box">
+                    <strong>Original:</strong>
+                    <p>{{ result.original }}</p>
+                </div>
+                <div class="corrected-box">
+                    <strong>Corrected Version:</strong>
+                    <p>{{ result.corrected }}</p>
+                </div>
+                <div class="explanation-box">
+                    <strong>Explanation:</strong>
+                    <p>{{ result.explanation }}</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="result-card rephrase-card">
+            <div class="result-header">
+                <h3><i class="fas fa-sync-alt"></i> Rephrased ({{ format_type|capitalize }})</h3>
+            </div>
+            <div class="result-body">
+                <p class="rephrased-text">{{ result.rephrased }}</p>
+                <div class="rephrase-actions">
+                    <button class="btn-copy" onclick="copyToClipboard('{{ result.rephrased|e }}')" title="Copy to clipboard">
+                        <i class="fas fa-copy"></i> Copy
+                    </button>
+                    <button class="btn-copy" onclick='speakWord({{ result.rephrased|tojson }})' title="Hear rephrased version">
+                        <i class="fas fa-volume-up"></i> Listen
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.grammar-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.input-section {
+    background: var(--surface);
+    padding: 2rem;
+    border-radius: var(--r-lg);
+    box-shadow: var(--clay-card);
+    border: 2px solid var(--green-pale);
+    margin-bottom: 3rem;
+}
+
+.grammar-form textarea {
+    width: 100%;
+    padding: 1.25rem;
+    border-radius: var(--r-md);
+    border: 2px solid var(--green-pale);
+    background: var(--surface-tint);
+    font-size: 1.1rem;
+    font-family: inherit;
+    resize: vertical;
+    outline: none;
+    transition: var(--t);
+    color: var(--text-1);
+    margin-top: 0.5rem;
+}
+
+.grammar-form textarea:focus {
+    border-color: var(--green-light);
+    background: var(--surface);
+    box-shadow: var(--clay-sm);
+}
+
+.format-options {
+    margin: 2rem 0;
+}
+
+.format-options label {
+    font-weight: 700;
+    color: var(--text-2);
+    display: block;
+    margin-bottom: 1rem;
+}
+
+.format-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 0.75rem;
+}
+
+.format-radio {
+    cursor: pointer;
+}
+
+.format-radio input {
+    display: none;
+}
+
+.format-label {
+    display: block;
+    padding: 0.6rem 0.5rem;
+    text-align: center;
+    background: var(--surface-tint);
+    border: 2px solid var(--green-pale);
+    border-radius: var(--r-pill);
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-2);
+    transition: var(--t-fast);
+}
+
+.format-radio input:checked + .format-label {
+    background: var(--green-base);
+    color: #fff;
+    border-color: var(--green-dark);
+    box-shadow: var(--clay-sm);
+    transform: translateY(-2px);
+}
+
+.check-btn {
+    width: 100%;
+    padding: 1rem;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.results-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin-bottom: 4rem;
+    animation: fadeIn 0.5s ease-out;
+}
+
+.result-card {
+    background: var(--surface);
+    border-radius: var(--r-lg);
+    padding: 2rem;
+    box-shadow: var(--clay-card);
+    border: 2px solid var(--green-pale);
+}
+
+.rephrase-card {
+    background: var(--surface-tint);
+    border-left: 6px solid var(--peach);
+}
+
+.result-header {
+    margin-bottom: 1.5rem;
+}
+
+.result-header h3 {
+    font-size: 1.25rem;
+    color: var(--green-dark);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.result-body strong {
+    display: block;
+    font-size: 0.9rem;
+    color: var(--text-3);
+    margin-bottom: 0.4rem;
+}
+
+.result-body p {
+    margin-bottom: 1.25rem;
+    font-size: 1.05rem;
+    color: var(--text-1);
+    line-height: 1.5;
+}
+
+.original-box p {
+    color: var(--text-3);
+    text-decoration: line-through;
+    opacity: 0.7;
+}
+
+.corrected-box p {
+    font-weight: 600;
+    color: var(--green-mid);
+    padding: 0.75rem;
+    background: var(--green-mist);
+    border-radius: var(--r-sm);
+}
+
+.explanation-box p {
+    font-style: italic;
+    font-size: 0.95rem;
+}
+
+.rephrased-text {
+    font-size: 1.2rem !important;
+    font-weight: 700;
+    color: var(--green-dark) !important;
+    margin-bottom: 2rem !important;
+}
+
+.rephrase-actions {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.btn-copy {
+    background: var(--surface);
+    border: 2px solid var(--peach);
+    color: var(--peach-dark);
+    padding: 0.5rem 1rem;
+    border-radius: var(--r-pill);
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: var(--t-fast);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.btn-copy:hover {
+    background: var(--peach-pale);
+    transform: translateY(-2px);
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 768px) {
+    .results-section {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+<script>
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(() => {
+        const btn = event.currentTarget;
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+        setTimeout(() => {
+            btn.innerHTML = originalText;
+        }, 2000);
+    });
+}
+</script>
+{% endblock %}

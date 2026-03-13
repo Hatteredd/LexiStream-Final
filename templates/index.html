@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome - Lexi-Stream{% endblock %}
+
+{% block content %}
+<div class="landing-page">
+    <section class="hero-section reveal">
+        <div class="hero-content">
+            <h1 class="hero-title">Lexi-Stream</h1>
+            <p class="hero-subtitle">Intelligent Phonetic Analysis & Literacy Framework</p>
+            <p class="hero-desc">Master your reading and speaking skills with AI-powered insights, real-time feedback, and personalized learning paths designed for your success.</p>
+            <div class="hero-buttons">
+                <a href="{{ url_for('register') }}" class="btn-get-started">Start Learning Free <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i></a>
+                <a href="{{ url_for('login') }}" class="btn-login">Login to Dashboard</a>
+            </div>
+        </div>
+        <div class="hero-decoration">
+            <div class="blob blob-1 floating"></div>
+            <div class="blob blob-2 floating" style="animation-delay: -1s;"></div>
+        </div>
+    </section>
+    
+    <section class="features-section">
+        <h2 class="section-title reveal">Why Choose Lexi-Stream?</h2>
+        <div class="feature-grid">
+            <div class="feature-card reveal">
+                <div class="icon-box"><i class="fas fa-microphone-alt"></i></div>
+                <h3>Speech Recording</h3>
+                <p>Record and analyze your reading exercises with advanced phonetic processing.</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="icon-box"><i class="fas fa-robot"></i></div>
+                <h3>AI Feedback</h3>
+                <p>Get instant, constructive feedback from our intelligent language model.</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="icon-box"><i class="fas fa-graduation-cap"></i></div>
+                <h3>Personalized Lessons</h3>
+                <p>Choose from a library of lessons tailored to your specific reading level.</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="icon-box"><i class="fas fa-chart-line"></i></div>
+                <h3>Progress Tracking</h3>
+                <p>Visualize your improvement over time with detailed performance charts.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="cta-section reveal">
+        <div class="cta-card">
+            <h2>Ready to elevate your literacy?</h2>
+            <p>Join thousands of students who are improving their fluency every day.</p>
+            <a href="{{ url_for('register') }}" class="btn btn-secondary btn-large">Join the Community</a>
+        </div>
+    </section>
+</div>
+
+<style>
+.landing-page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 0;
+}
+
+.hero-title {
+    font-size: 5rem;
+    letter-spacing: -0.04em;
+    background: linear-gradient(to bottom, var(--green-dark), var(--green-base));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.5rem;
+}
+
+.hero-desc {
+    color: var(--text-2);
+    margin-bottom: 2.5rem;
+    font-size: 1.25rem;
+    max-width: 680px;
+    margin-left: auto;
+    margin-right: auto;
+    line-height: 1.6;
+}
+
+.hero-decoration .blob {
+    position: absolute;
+    width: 300px;
+    height: 300px;
+    background: var(--green-pale);
+    filter: blur(80px);
+    border-radius: 50%;
+    z-index: -1;
+    opacity: 0.4;
+}
+
+.blob-1 { top: -50px; left: -50px; }
+.blob-2 { bottom: -50px; right: -50px; background: var(--peach-pale); }
+
+.section-title {
+    text-align: center;
+    font-size: 2.5rem;
+    margin-bottom: 3rem;
+    color: var(--green-dark);
+}
+
+.icon-box {
+    width: 64px;
+    height: 64px;
+    background: var(--green-mist);
+    color: var(--green-base);
+    border-radius: var(--r-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+    margin-bottom: 1.5rem;
+    box-shadow: var(--clay-sm);
+}
+
+.cta-section {
+    margin-top: 6rem;
+    text-align: center;
+}
+
+.cta-card {
+    background: var(--green-dark);
+    color: #fff;
+    padding: 5rem 2rem;
+    border-radius: var(--r-xl);
+    box-shadow: var(--clay-card);
+}
+
+.cta-card h2 {
+    color: #fff;
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+}
+
+.cta-card p {
+    color: rgba(255,255,255,0.8);
+    font-size: 1.2rem;
+    margin-bottom: 2.5rem;
+}
+
+@media (max-width: 768px) {
+    .hero-title { font-size: 3.5rem; }
+    .hero-desc { font-size: 1.1rem; }
+}
+</style>
+{% endblock %}

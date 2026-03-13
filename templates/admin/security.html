@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Security Overview - Admin{% endblock %}
+{% block page_title %}Security & System Audit{% endblock %}
+
+{% block content %}
+<div class="admin-header-actions reveal">
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Back to Dashboard
+    </a>
+</div>
+
+<div class="stats-grid reveal" style="margin-top: 2rem;">
+    <div class="stats-card" style="border-top-color: var(--danger);">
+        <div class="stat-icon"><i class="fas fa-user-shield"></i></div>
+        <div class="stat-info">
+            <h3>{{ total_admins }}</h3>
+            <p>Admin Accounts</p>
+        </div>
+    </div>
+    <div class="stats-card" style="border-top-color: var(--green-base);">
+        <div class="stat-icon"><i class="fas fa-hdd"></i></div>
+        <div class="stat-info">
+            <h3>{{ estimated_storage_mb }} MB</h3>
+            <p>Est. Audio Storage</p>
+        </div>
+    </div>
+</div>
+
+<div class="recent-section reveal" style="margin-top: 3rem;">
+    <div class="card">
+        <div class="card-header" style="border-bottom: 2px solid var(--danger-pale); margin-bottom: 1.5rem; padding-bottom: 0.75rem;">
+            <h3 style="color: var(--danger);"><i class="fas fa-user-clock"></i> Inactive Users (30+ Days)</h3>
+        </div>
+        
+        {% if inactive_users %}
+        <div class="table-container" style="border: none; padding: 0;">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Last Seen</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in inactive_users %}
+                    <tr>
+                        <td>
+                            <div class="user-cell">
+                                <div class="avatar-circle small">{{ user.username[0] | upper }}</div>
+                                <strong>{{ user.username }}</strong>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge {% if user.role == 'admin' %}badge-danger{% else %}badge-info{% endif %}">
+                                {{ user.role | capitalize if user.role else 'User' }}
+                            </span>
+                        </td>
+                        <td class="text-muted">No recent activity</td>
+                        <td>
+                            <a href="{{ url_for('admin_edit_user', user_id=user.id) }}" class="btn btn-sm btn-secondary">
+                                <i class="fas fa-eye"></i> Audit
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fas fa-check-circle" style="color: var(--green-base);"></i>
+            <h3>All users active</h3>
+            <p>No inactive accounts found in the last 30 days.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header" style="border-bottom: 2px solid var(--green-mist); margin-bottom: 1.5rem; padding-bottom: 0.75rem;">
+            <h3><i class="fas fa-shield-alt"></i> Security Recommendations</h3>
+        </div>
+        <div class="security-recommendations">
+            <div class="rec-item">
+                <i class="fas fa-info-circle"></i>
+                <div>
+                    <strong>Audit Admin Roles</strong>
+                    <p>Ensure only essential personnel have 'admin' access to prevent unauthorized changes.</p>
+                </div>
+            </div>
+            <div class="rec-item">
+                <i class="fas fa-info-circle"></i>
+                <div>
+                    <strong>Storage Optimization</strong>
+                    <p>Consider running the "Cleanup Recordings" tool if audio storage exceeds 500MB.</p>
+                </div>
+            </div>
+            <div class="rec-item">
+                <i class="fas fa-info-circle"></i>
+                <div>
+                    <strong>Account Maintenance</strong>
+                    <p>Inactive users should be contacted or their roles downgraded to free up system resources.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.user-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--r-pill);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+.badge-danger { background: #fee2e2; color: #991b1b; }
+.badge-warning { background: #fef3c7; color: #92400e; }
+.badge-info { background: #e0f2fe; color: #075985; }
+
+.rec-item {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--surface-tint);
+    border-radius: var(--r-md);
+    margin-bottom: 1rem;
+    border-left: 4px solid var(--green-base);
+}
+.rec-item i {
+    color: var(--green-base);
+    font-size: 1.2rem;
+    margin-top: 0.2rem;
+}
+.rec-item strong {
+    display: block;
+    font-size: 1rem;
+    margin-bottom: 0.25rem;
+}
+.rec-item p {
+    font-size: 0.9rem;
+    color: var(--text-2);
+    margin: 0;
+}
+</style>
+{% endblock %}

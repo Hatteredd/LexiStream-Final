@@ -1,0 +1,923 @@
+{% extends "base.html" %} {% block title %}Pronunciation — Lexi-Stream{%
+endblock %} {% block content %}
+<div class="pronun-standalone">
+    <!-- ── Page heading ─────────────────────────────────────────── -->
+    <div class="pronun-standalone-header">
+        <div class="pronun-standalone-icon">
+            <i class="fas fa-headphones-alt"></i>
+        </div>
+        <div>
+            <h1 class="pronun-standalone-title">Pronunciation Tool</h1>
+            <p class="pronun-standalone-sub">
+                Type any word or phrase and hear it spoken instantly.
+            </p>
+        </div>
+    </div>
+
+    <!-- ── Main tool card ───────────────────────────────────────── -->
+    <div class="card pronun-tool-card">
+        <!-- Big input row -->
+        <div class="pronun-big-row">
+            <input
+                type="text"
+                id="pronunInput"
+                class="pronun-big-input"
+                placeholder="Type a word or phrase…"
+                autocomplete="off"
+                spellcheck="true"
+                autofocus
+                aria-label="Word or phrase to pronounce"
+            />
+            <button
+                type="button"
+                id="pronunSpeakBtn"
+                class="pronun-big-btn"
+                title="Speak (or press Enter)"
+                aria-label="Hear pronunciation"
+            >
+                <i class="fas fa-volume-up" id="pronunSpeakIcon"></i>
+            </button>
+        </div>
+
+        <!-- Animated waveform -->
+        <div class="pronun-wave-bar" id="pronunWave" aria-hidden="true">
+            <span></span><span></span><span></span><span></span> <span></span
+            ><span></span><span></span><span></span> <span></span><span></span
+            ><span></span><span></span>
+        </div>
+
+        <!-- Hint row -->
+        <p class="pronun-key-hint">
+            <i class="fas fa-keyboard"></i>
+            Press <kbd>Enter</kbd> or click <i class="fas fa-volume-up"></i> to
+            hear &mdash; or just pause typing and it will auto-speak.
+        </p>
+
+        <!-- Controls row -->
+        <div class="pronun-controls">
+            <!-- Language -->
+            <div class="pronun-ctrl-group">
+                <label class="pronun-ctrl-label" for="pronunLang">
+                    <i class="fas fa-globe"></i> Language / Accent
+                </label>
+                <select
+                    id="pronunLang"
+                    class="pronun-select"
+                    aria-label="Language"
+                >
+                    <option value="en-US">🇺🇸 English (US)</option>
+                    <option value="en-GB">🇬🇧 English (UK)</option>
+                    <option value="en-AU">🇦🇺 English (AU)</option>
+                    <option value="en-IN">🇮🇳 English (IN)</option>
+                    <option value="en-CA">🇨🇦 English (CA)</option>
+                </select>
+            </div>
+
+            <!-- Speed -->
+            <div class="pronun-ctrl-group">
+                <span class="pronun-ctrl-label">
+                    <i class="fas fa-tachometer-alt"></i> Speed
+                </span>
+                <div class="pronun-speed-pills">
+                    <button type="button" class="pronun-pill" data-speed="0.5">
+                        🐢 Slow
+                    </button>
+                    <button
+                        type="button"
+                        class="pronun-pill active"
+                        data-speed="0.9"
+                    >
+                        ▶ Normal
+                    </button>
+                    <button type="button" class="pronun-pill" data-speed="1.3">
+                        ⚡ Fast
+                    </button>
+                </div>
+            </div>
+
+            <!-- Auto-speak toggle -->
+            <div class="pronun-ctrl-group">
+                <span class="pronun-ctrl-label">
+                    <i class="fas fa-magic"></i> Auto-speak
+                </span>
+                <label
+                    class="pronun-toggle"
+                    title="Speak automatically after you pause typing"
+                >
+                    <input type="checkbox" id="autoSpeakToggle" checked />
+                    <span class="pronun-toggle-track">
+                        <span class="pronun-toggle-thumb"></span>
+                    </span>
+                    <span class="pronun-toggle-label" id="autoSpeakLabel"
+                        >On</span
+                    >
+                </label>
+            </div>
+        </div>
+        <!-- /.pronun-controls -->
+    </div>
+    <!-- /.pronun-tool-card -->
+
+    <!-- ── History card ─────────────────────────────────────────── -->
+    <div class="card pronun-history-card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="fas fa-history"></i> Recently Spoken
+            </h3>
+            <button
+                type="button"
+                class="btn btn-sm btn-secondary"
+                id="pronunClearBtn"
+            >
+                <i class="fas fa-trash-alt"></i> Clear
+            </button>
+        </div>
+        <div class="pronun-chips-wrap">
+            <div class="pronun-chips" id="pronunChips"></div>
+            <div class="pronun-chips-empty" id="pronunChipsEmpty">
+                <i class="fas fa-microphone-slash"></i>
+                <p>Words you speak will appear here for quick replay.</p>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- /.pronun-standalone -->
+{% endblock %} {% block scripts %}
+<style>
+    /* ── Standalone wrapper ───────────────────────────────────────── */
+    .pronun-standalone {
+        max-width: 780px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    /* ── Page heading ─────────────────────────────────────────────── */
+    .pronun-standalone-header {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+    }
+
+    .pronun-standalone-icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 16px;
+        background: linear-gradient(
+            145deg,
+            var(--green-base),
+            var(--green-dark)
+        );
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.55rem;
+        color: #fff;
+        flex-shrink: 0;
+        box-shadow:
+            0 6px 0 rgba(27, 67, 50, 0.3),
+            0 10px 22px rgba(27, 67, 50, 0.18);
+    }
+
+    .pronun-standalone-title {
+        font-size: 1.85rem;
+        font-weight: 800;
+        color: var(--text-1);
+        margin: 0 0 0.2rem;
+        line-height: 1.15;
+    }
+
+    .pronun-standalone-sub {
+        color: var(--text-3);
+        font-size: 0.95rem;
+        margin: 0;
+    }
+
+    /* ── Tool card ────────────────────────────────────────────────── */
+    .pronun-tool-card {
+        padding: 2rem 2.25rem 1.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    /* ── Big input row ────────────────────────────────────────────── */
+    .pronun-big-row {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+    }
+
+    .pronun-big-input {
+        flex: 1 1 auto;
+        font-size: 1.35rem;
+        font-weight: 600;
+        padding: 0.85rem 1.15rem;
+        border-radius: var(--r-md);
+        border: 2px solid var(--green-pale);
+        background: var(--surface-tint);
+        color: var(--text-1);
+        outline: none;
+        transition:
+            border-color 0.2s,
+            box-shadow 0.2s;
+        min-width: 0;
+    }
+
+    .pronun-big-input:focus {
+        border-color: var(--green-base);
+        box-shadow: 0 0 0 3px rgba(82, 179, 105, 0.18);
+    }
+
+    .pronun-big-input::placeholder {
+        color: var(--text-3);
+        font-weight: 400;
+    }
+
+    /* shake animation */
+    @keyframes pronunShake {
+        0%,
+        100% {
+            transform: translateX(0);
+        }
+        20% {
+            transform: translateX(-6px);
+        }
+        40% {
+            transform: translateX(6px);
+        }
+        60% {
+            transform: translateX(-4px);
+        }
+        80% {
+            transform: translateX(4px);
+        }
+    }
+    .pronun-big-input.shake {
+        animation: pronunShake 0.45s ease;
+    }
+
+    /* Speak button */
+    .pronun-big-btn {
+        width: 58px;
+        height: 58px;
+        border-radius: var(--r-md);
+        background: linear-gradient(
+            145deg,
+            var(--green-base),
+            var(--green-dark)
+        );
+        border: none;
+        color: #fff;
+        font-size: 1.35rem;
+        cursor: pointer;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow:
+            0 5px 0 rgba(27, 67, 50, 0.32),
+            0 8px 20px rgba(27, 67, 50, 0.18);
+        transition:
+            transform 0.12s,
+            box-shadow 0.12s,
+            background 0.18s;
+    }
+
+    .pronun-big-btn:hover {
+        background: linear-gradient(
+            145deg,
+            var(--green-light),
+            var(--green-base)
+        );
+        transform: translateY(-1px);
+        box-shadow:
+            0 7px 0 rgba(27, 67, 50, 0.28),
+            0 12px 28px rgba(27, 67, 50, 0.16);
+    }
+
+    .pronun-big-btn:active {
+        transform: translateY(2px);
+        box-shadow: 0 2px 0 rgba(27, 67, 50, 0.32);
+    }
+
+    .pronun-big-btn.speaking {
+        background: linear-gradient(145deg, #e74c3c, #c0392b);
+        box-shadow: 0 5px 0 rgba(150, 20, 10, 0.32);
+        animation: speakPulse 1s ease infinite;
+    }
+
+    @keyframes speakPulse {
+        0%,
+        100% {
+            box-shadow:
+                0 5px 0 rgba(150, 20, 10, 0.32),
+                0 0 0 0 rgba(231, 76, 60, 0.4);
+        }
+        50% {
+            box-shadow:
+                0 5px 0 rgba(150, 20, 10, 0.32),
+                0 0 0 8px rgba(231, 76, 60, 0);
+        }
+    }
+
+    /* ── Waveform ─────────────────────────────────────────────────── */
+    .pronun-wave-bar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        height: 32px;
+        opacity: 0;
+        transition: opacity 0.25s;
+    }
+
+    .pronun-wave-bar.active {
+        opacity: 1;
+    }
+
+    .pronun-wave-bar span {
+        display: inline-block;
+        width: 4px;
+        border-radius: 3px;
+        background: var(--green-base);
+        animation: waveBar 1s ease-in-out infinite;
+        height: 8px;
+    }
+
+    .pronun-wave-bar span:nth-child(1) {
+        animation-delay: 0s;
+    }
+    .pronun-wave-bar span:nth-child(2) {
+        animation-delay: 0.07s;
+    }
+    .pronun-wave-bar span:nth-child(3) {
+        animation-delay: 0.14s;
+    }
+    .pronun-wave-bar span:nth-child(4) {
+        animation-delay: 0.21s;
+    }
+    .pronun-wave-bar span:nth-child(5) {
+        animation-delay: 0.28s;
+    }
+    .pronun-wave-bar span:nth-child(6) {
+        animation-delay: 0.35s;
+    }
+    .pronun-wave-bar span:nth-child(7) {
+        animation-delay: 0.28s;
+    }
+    .pronun-wave-bar span:nth-child(8) {
+        animation-delay: 0.21s;
+    }
+    .pronun-wave-bar span:nth-child(9) {
+        animation-delay: 0.14s;
+    }
+    .pronun-wave-bar span:nth-child(10) {
+        animation-delay: 0.07s;
+    }
+    .pronun-wave-bar span:nth-child(11) {
+        animation-delay: 0s;
+    }
+    .pronun-wave-bar span:nth-child(12) {
+        animation-delay: 0.07s;
+    }
+
+    @keyframes waveBar {
+        0%,
+        100% {
+            height: 5px;
+            opacity: 0.45;
+        }
+        50% {
+            height: 28px;
+            opacity: 1;
+        }
+    }
+
+    /* ── Hint ─────────────────────────────────────────────────────── */
+    .pronun-key-hint {
+        font-size: 0.82rem;
+        color: var(--text-3);
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        margin: 0;
+    }
+
+    .pronun-key-hint i {
+        color: var(--green-base);
+    }
+
+    .pronun-key-hint kbd {
+        display: inline-block;
+        padding: 0.1rem 0.42rem;
+        font-size: 0.78rem;
+        font-family: inherit;
+        font-weight: 700;
+        background: var(--surface-tint);
+        border: 1.5px solid var(--green-pale);
+        border-radius: 5px;
+        box-shadow: 0 2px 0 var(--green-pale);
+        color: var(--text-2);
+    }
+
+    /* ── Controls row ─────────────────────────────────────────────── */
+    .pronun-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem 2rem;
+        padding-top: 0.5rem;
+        border-top: 1.5px solid var(--green-mist);
+    }
+
+    .pronun-ctrl-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .pronun-ctrl-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-3);
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .pronun-ctrl-label i {
+        color: var(--green-base);
+    }
+
+    /* Select */
+    .pronun-select {
+        font-size: 0.9rem;
+        padding: 0.42rem 0.85rem;
+        border-radius: var(--r-sm);
+        border: 1.5px solid var(--green-pale);
+        background: var(--surface-tint);
+        color: var(--text-1);
+        cursor: pointer;
+        outline: none;
+        transition: border-color 0.18s;
+        min-width: 200px;
+    }
+
+    .pronun-select:focus {
+        border-color: var(--green-base);
+    }
+
+    /* Speed pills */
+    .pronun-speed-pills {
+        display: flex;
+        gap: 0.45rem;
+    }
+
+    .pronun-pill {
+        font-size: 0.82rem;
+        font-weight: 700;
+        padding: 0.38rem 0.85rem;
+        border-radius: 999px;
+        border: 1.5px solid var(--green-pale);
+        background: var(--surface-tint);
+        color: var(--text-2);
+        cursor: pointer;
+        transition:
+            background 0.15s,
+            color 0.15s,
+            border-color 0.15s,
+            transform 0.1s;
+        white-space: nowrap;
+    }
+
+    .pronun-pill:hover {
+        border-color: var(--green-base);
+        color: var(--green-dark);
+    }
+
+    .pronun-pill.active {
+        background: var(--green-base);
+        border-color: var(--green-base);
+        color: #fff;
+        box-shadow: 0 3px 0 rgba(27, 67, 50, 0.25);
+    }
+
+    /* ── Toggle switch ────────────────────────────────────────────── */
+    .pronun-toggle {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .pronun-toggle input {
+        display: none;
+    }
+
+    .pronun-toggle-track {
+        width: 42px;
+        height: 24px;
+        border-radius: 999px;
+        background: var(--green-pale);
+        border: 1.5px solid var(--green-pale);
+        position: relative;
+        transition:
+            background 0.2s,
+            border-color 0.2s;
+        flex-shrink: 0;
+    }
+
+    .pronun-toggle input:checked + .pronun-toggle-track {
+        background: var(--green-base);
+        border-color: var(--green-base);
+    }
+
+    .pronun-toggle-thumb {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        transition: transform 0.2s;
+    }
+
+    .pronun-toggle input:checked + .pronun-toggle-track .pronun-toggle-thumb {
+        transform: translateX(18px);
+    }
+
+    .pronun-toggle-label {
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: var(--text-2);
+        min-width: 2ch;
+    }
+
+    /* ── History card ─────────────────────────────────────────────── */
+    .pronun-history-card {
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .pronun-history-card .card-header {
+        padding: 1.1rem 1.75rem;
+    }
+
+    .pronun-chips-wrap {
+        padding: 1rem 1.5rem 1.25rem;
+        min-height: 64px;
+    }
+
+    .pronun-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+    }
+
+    .pronun-chips-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 1.25rem 1rem;
+        color: var(--text-3);
+        text-align: center;
+    }
+
+    .pronun-chips-empty i {
+        font-size: 1.75rem;
+        opacity: 0.45;
+    }
+
+    .pronun-chips-empty p {
+        font-size: 0.88rem;
+        margin: 0;
+    }
+
+    /* Chips */
+    .pronun-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.38rem 0.9rem 0.38rem 0.7rem;
+        border-radius: 999px;
+        border: 1.5px solid var(--green-pale);
+        background: var(--surface-tint);
+        color: var(--text-2);
+        font-size: 0.86rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition:
+            background 0.15s,
+            border-color 0.15s,
+            transform 0.1s,
+            box-shadow 0.12s;
+        white-space: nowrap;
+        max-width: 220px;
+    }
+
+    .pronun-chip:hover {
+        background: rgba(82, 179, 105, 0.12);
+        border-color: var(--green-base);
+        color: var(--green-dark);
+        transform: translateY(-1px);
+        box-shadow: 0 3px 8px rgba(27, 67, 50, 0.1);
+    }
+
+    .pronun-chip:active {
+        transform: translateY(0);
+    }
+
+    .pronun-chip-icon {
+        color: var(--green-base);
+        font-size: 0.78rem;
+        flex-shrink: 0;
+    }
+
+    .pronun-chip-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* ── Responsive ───────────────────────────────────────────────── */
+    @media (max-width: 600px) {
+        .pronun-tool-card {
+            padding: 1.5rem 1.1rem 1.25rem;
+        }
+        .pronun-big-input {
+            font-size: 1.1rem;
+            padding: 0.7rem 0.85rem;
+        }
+        .pronun-big-btn {
+            width: 50px;
+            height: 50px;
+            font-size: 1.1rem;
+        }
+        .pronun-standalone-title {
+            font-size: 1.4rem;
+        }
+        .pronun-controls {
+            gap: 1.1rem 1.25rem;
+        }
+        .pronun-select {
+            min-width: unset;
+            width: 100%;
+        }
+    }
+</style>
+
+<script>
+    (function () {
+        "use strict";
+
+        /* ── DOM refs ─────────────────────────────────────────────── */
+        var input = document.getElementById("pronunInput");
+        var speakBtn = document.getElementById("pronunSpeakBtn");
+        var speakIcon = document.getElementById("pronunSpeakIcon");
+        var wave = document.getElementById("pronunWave");
+        var langSel = document.getElementById("pronunLang");
+        var pills = document.querySelectorAll(".pronun-pill");
+        var autoToggle = document.getElementById("autoSpeakToggle");
+        var autoLabel = document.getElementById("autoSpeakLabel");
+        var chipsEl = document.getElementById("pronunChips");
+        var emptyEl = document.getElementById("pronunChipsEmpty");
+        var clearBtn = document.getElementById("pronunClearBtn");
+
+        var STORAGE_KEY = "lexistream_pronun_history";
+        var MAX_HISTORY = 30;
+        var AUTO_DELAY = 900; /* ms after last keystroke before auto-speak */
+
+        var currentSpeed = 0.9;
+        var isSpeaking = false;
+        var autoTimer = null;
+
+        /* ── Speed pills ─────────────────────────────────────────── */
+        pills.forEach(function (p) {
+            p.addEventListener("click", function () {
+                pills.forEach(function (b) {
+                    b.classList.remove("active");
+                });
+                p.classList.add("active");
+                currentSpeed = parseFloat(p.dataset.speed) || 0.9;
+            });
+        });
+
+        /* ── Auto-speak toggle ───────────────────────────────────── */
+        function syncAutoLabel() {
+            if (autoLabel)
+                autoLabel.textContent = autoToggle.checked ? "On" : "Off";
+        }
+        if (autoToggle) {
+            autoToggle.addEventListener("change", syncAutoLabel);
+            syncAutoLabel();
+        }
+
+        /* ── Core speak / stop ───────────────────────────────────── */
+        function speak(textOverride, addHistory) {
+            var text =
+                textOverride !== undefined
+                    ? String(textOverride)
+                    : input
+                      ? input.value.trim()
+                      : "";
+
+            if (!text) {
+                shakeInput();
+                if (input) input.focus();
+                return;
+            }
+
+            if (!("speechSynthesis" in window)) {
+                alert("Text-to-speech is not supported in your browser.");
+                return;
+            }
+
+            window.speechSynthesis.cancel();
+
+            var utt = new SpeechSynthesisUtterance(text);
+            var langCode = langSel ? langSel.value : "en-US";
+            utt.lang = langCode;
+            utt.rate = currentSpeed;
+            utt.pitch = 1;
+            utt.volume = 1;
+
+            // ── Try to find a female voice ──
+            var voices = window.speechSynthesis.getVoices();
+            if (voices.length > 0) {
+                var femaleVoice = voices.find(function(v) {
+                    var name = v.name.toLowerCase();
+                    return (name.includes('female') || 
+                            name.includes('samantha') || 
+                            name.includes('zira') || 
+                            name.includes('victoria') || 
+                            name.includes('hazel') || 
+                            name.includes('susan') || 
+                            (name.includes('google') && name.includes('english') && !name.includes('male'))) && 
+                           v.lang.startsWith(langCode.split('-')[0]);
+                });
+                if (femaleVoice) {
+                    utt.voice = femaleVoice;
+                }
+            }
+
+            utt.onstart = function () {
+                isSpeaking = true;
+                if (speakBtn) speakBtn.classList.add("speaking");
+                if (speakIcon) speakIcon.className = "fas fa-stop";
+                if (wave) wave.classList.add("active");
+            };
+
+            utt.onend = utt.onerror = function () {
+                isSpeaking = false;
+                if (speakBtn) speakBtn.classList.remove("speaking");
+                if (speakIcon) speakIcon.className = "fas fa-volume-up";
+                if (wave) wave.classList.remove("active");
+            };
+
+            window.speechSynthesis.speak(utt);
+
+            if (addHistory !== false) addToHistory(text);
+        }
+
+        function stopSpeaking() {
+            if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+            isSpeaking = false;
+            if (speakBtn) speakBtn.classList.remove("speaking");
+            if (speakIcon) speakIcon.className = "fas fa-volume-up";
+            if (wave) wave.classList.remove("active");
+        }
+
+        /* ── Button click ────────────────────────────────────────── */
+        if (speakBtn) {
+            speakBtn.addEventListener("click", function () {
+                isSpeaking ? stopSpeaking() : speak();
+            });
+        }
+
+        /* ── Keyboard ────────────────────────────────────────────── */
+        if (input) {
+            input.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    clearAutoTimer();
+                    isSpeaking ? stopSpeaking() : speak();
+                }
+            });
+
+            /* Auto-speak: fire after user pauses typing */
+            input.addEventListener("input", function () {
+                if (isSpeaking) stopSpeaking();
+                clearAutoTimer();
+                if (autoToggle && autoToggle.checked && input.value.trim()) {
+                    autoTimer = setTimeout(function () {
+                        speak(undefined, true);
+                    }, AUTO_DELAY);
+                }
+            });
+        }
+
+        function clearAutoTimer() {
+            if (autoTimer) {
+                clearTimeout(autoTimer);
+                autoTimer = null;
+            }
+        }
+
+        /* ── History ─────────────────────────────────────────────── */
+        function loadHistory() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveHistory(arr) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+            } catch (e) {}
+        }
+
+        function addToHistory(text) {
+            var h = loadHistory().filter(function (t) {
+                return t !== text;
+            });
+            h.unshift(text);
+            if (h.length > MAX_HISTORY) h = h.slice(0, MAX_HISTORY);
+            saveHistory(h);
+            renderHistory();
+        }
+
+        function renderHistory() {
+            var h = loadHistory();
+            chipsEl.innerHTML = "";
+
+            if (!h.length) {
+                emptyEl.style.display = "flex";
+                return;
+            }
+            emptyEl.style.display = "none";
+
+            h.forEach(function (text) {
+                var chip = document.createElement("button");
+                chip.type = "button";
+                chip.className = "pronun-chip";
+                chip.title = "Replay: " + text;
+                chip.setAttribute("aria-label", "Replay: " + text);
+                chip.innerHTML =
+                    '<i class="fas fa-volume-up pronun-chip-icon"></i>' +
+                    '<span class="pronun-chip-text">' +
+                    esc(text) +
+                    "</span>";
+
+                chip.addEventListener("click", function () {
+                    if (input) input.value = text;
+                    clearAutoTimer();
+                    speak(text, false);
+                });
+
+                chipsEl.appendChild(chip);
+            });
+        }
+
+        function esc(s) {
+            return String(s)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        /* ── Clear ───────────────────────────────────────────────── */
+        if (clearBtn) {
+            clearBtn.addEventListener("click", function () {
+                saveHistory([]);
+                renderHistory();
+            });
+        }
+
+        /* ── Shake on empty submit ───────────────────────────────── */
+        function shakeInput() {
+            if (!input) return;
+            input.classList.remove("shake");
+            void input.offsetWidth;
+            input.classList.add("shake");
+            setTimeout(function () {
+                input.classList.remove("shake");
+            }, 500);
+        }
+
+        /* ── Init ────────────────────────────────────────────────── */
+        renderHistory();
+    })();
+</script>
+{% endblock %}

@@ -1,0 +1,441 @@
+{% extends "base.html" %}
+
+{% block title %}Dictionary - Lexi-Stream{% endblock %}
+
+{% block content %}
+<div class="dictionary-container">
+    <h1 class="page-title"><i class="fas fa-book"></i> Online Dictionary</h1>
+    
+    <div class="search-section">
+        <form method="GET" action="{{ url_for('dictionary') }}" class="search-form">
+            <div class="search-input-group">
+                <input type="text" name="word" value="{{ word }}" placeholder="Search for a word..." required autofocus>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-search"></i> Search
+                </button>
+            </div>
+        </form>
+    </div>
+
+    {% if error %}
+    <div class="error-state">
+        <i class="fas fa-exclamation-circle"></i>
+        <h3>Oops!</h3>
+        <p>{{ error }}</p>
+    </div>
+    {% endif %}
+
+    {% if result %}
+    <div class="dictionary-results">
+        <div class="word-card">
+            <div class="word-header">
+                <div class="word-title-section">
+                    <h2 class="word-text">{{ result.word }}</h2>
+                    {% if result.phonetic %}
+                    <span class="word-phonetic">{{ result.phonetic }}</span>
+                    {% endif %}
+                    
+                    {% set audio_url = "" %}
+                    {% for phonetic in result.phonetics %}
+                        {% if phonetic.audio and not audio_url %}
+                            {% set audio_url = phonetic.audio %}
+                        {% endif %}
+                    {% endfor %}
+                    
+                    {% if audio_url %}
+                    <button class="audio-btn" onclick="document.getElementById('word-audio').play()" title="Play pronunciation">
+                        <i class="fas fa-volume-up"></i>
+                        <audio id="word-audio" src="{{ audio_url }}"></audio>
+                    </button>
+                    {% else %}
+                    {# Fallback to browser TTS #}
+                    <button class="audio-btn speak-btn" data-word="{{ result.word|e }}" title="Play pronunciation (TTS)">
+                        <i class="fas fa-volume-up"></i>
+                    </button>
+                    {% endif %}
+                </div>
+                
+                <div class="word-actions">
+                    <form method="POST" action="{{ url_for('add_vocabulary') }}" class="add-vocab-form">
+                        <input type="hidden" name="word" value="{{ result.word }}">
+                        <input type="hidden" name="phonetic" value="{{ result.phonetic or '' }}">
+                        {% if result.meanings and result.meanings[0].definitions %}
+                        <input type="hidden" name="definition" value="{{ result.meanings[0].definitions[0].definition }}">
+                        {% endif %}
+                        <div class="add-vocab-controls">
+                            <textarea name="notes" placeholder="Add personal notes (optional)..." rows="2" class="notes-textarea"></textarea>
+                            <button type="submit" class="btn btn-secondary">
+                                <i class="fas fa-plus"></i> Add to Vocabulary Bank
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {% if result.origin %}
+            <div class="word-origin">
+                <h3>Origin</h3>
+                <p>{{ result.origin }}</p>
+            </div>
+            {% endif %}
+
+            <div class="word-meanings">
+                {% for meaning in result.meanings %}
+                <div class="meaning-group">
+                    <h3 class="part-of-speech">{{ meaning.partOfSpeech }}</h3>
+                    <ul class="definition-list">
+                        {% for def in meaning.definitions %}
+                        <li class="definition-item">
+                            <p class="definition-text">{{ def.definition }}</p>
+                            {% if def.example %}
+                            <p class="definition-example">"{{ def.example }}"</p>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    
+                    {% if meaning.synonyms %}
+                    <div class="word-synonyms">
+                        <strong>Synonyms:</strong> {{ meaning.synonyms | join(', ') }}
+                    </div>
+                    {% endif %}
+                    
+                    {% if meaning.antonyms %}
+                    <div class="word-antonyms">
+                        <strong>Antonyms:</strong> {{ meaning.antonyms | join(', ') }}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% elif word and not error %}
+    <div class="empty-state">
+        <i class="fas fa-search"></i>
+        <h3>No results found</h3>
+        <p>Try searching for another word.</p>
+    </div>
+    {% elif not word %}
+    <div class="welcome-state">
+        <i class="fas fa-book-open"></i>
+        <h3>Search for any word</h3>
+        <p>Get definitions, origins, and pronunciations instantly.</p>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.dictionary-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.search-section {
+    margin-bottom: 2.5rem;
+}
+
+.search-input-group {
+    display: flex;
+    gap: 0.5rem;
+    background: var(--surface);
+    padding: 0.6rem;
+    border-radius: var(--r-pill);
+    box-shadow: var(--clay-sm);
+    border: 2px solid var(--green-pale);
+    transition: var(--t);
+}
+
+.search-input-group:focus-within {
+    box-shadow: var(--clay-card);
+    transform: translateY(-2px);
+    border-color: var(--green-light);
+}
+
+.search-input-group input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 0.75rem 1.5rem;
+    font-size: 1.15rem;
+    color: var(--text-1);
+    outline: none;
+    font-weight: 500;
+}
+
+.word-card {
+    background: var(--surface);
+    border-radius: var(--r-lg);
+    padding: 3rem;
+    box-shadow: var(--clay-card);
+    border: 2px solid var(--green-pale);
+    margin-bottom: 3rem;
+    animation: fadeIn 0.4s ease-out;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.word-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2.5rem;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+}
+
+.word-title-section {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+}
+
+.word-text {
+    font-size: 4rem;
+    margin: 0;
+    color: var(--green-dark);
+    line-height: 1;
+}
+
+.word-phonetic {
+    font-size: 1.5rem;
+    color: var(--green-base);
+    font-weight: 500;
+    background: var(--green-mist);
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--r-sm);
+}
+
+.audio-btn {
+    background: var(--green-dark);
+    border: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #fff;
+    font-size: 1.1rem;
+    transition: var(--t);
+    box-shadow: var(--clay-btn-dark);
+}
+
+.audio-btn:hover {
+    transform: scale(1.1) rotate(5deg);
+    box-shadow: var(--clay-btn-dark);
+    background: var(--green-mid);
+}
+
+.word-actions {
+    flex: 1;
+    max-width: 350px;
+}
+
+.add-vocab-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.add-vocab-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.notes-textarea {
+    width: 100%;
+    border-radius: var(--r-sm);
+    padding: 0.75rem 1rem;
+    border: 2px solid var(--green-pale);
+    background: var(--surface-tint);
+    font-family: inherit;
+    font-size: 0.9rem;
+    resize: none;
+    transition: var(--t);
+    color: var(--text-1);
+    outline: none;
+}
+
+.notes-textarea:focus {
+    border-color: var(--green-light);
+    background: var(--surface);
+    box-shadow: var(--clay-sm);
+}
+
+.word-actions button {
+    width: 100%;
+    justify-content: center;
+}
+
+.word-origin {
+    margin-bottom: 2.5rem;
+    padding: 1.75rem;
+    background: var(--surface-tint);
+    border-radius: var(--r-md);
+    border-left: 6px solid var(--peach);
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+}
+
+.word-origin h3 {
+    font-size: 1.2rem;
+    margin-bottom: 0.75rem;
+    color: var(--peach-dark);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.word-origin h3::before {
+    content: '\f192';
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 900;
+    font-size: 0.8em;
+}
+
+.meaning-group {
+    margin-bottom: 3rem;
+}
+
+.part-of-speech {
+    font-size: 1.35rem;
+    font-style: italic;
+    color: var(--text-2);
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.part-of-speech::after {
+    content: '';
+    flex: 1;
+    height: 2px;
+    background: linear-gradient(to right, var(--green-pale), transparent);
+}
+
+.definition-list {
+    list-style: none;
+    padding-left: 0;
+}
+
+.definition-item {
+    margin-bottom: 1.75rem;
+    position: relative;
+    padding-left: 1.5rem;
+}
+
+.definition-item::before {
+    content: '•';
+    position: absolute;
+    left: 0;
+    color: var(--green-base);
+    font-size: 1.5rem;
+    line-height: 1.2;
+}
+
+.definition-text {
+    font-size: 1.15rem;
+    margin-bottom: 0.6rem;
+    color: var(--text-1);
+    line-height: 1.5;
+}
+
+.definition-example {
+    color: var(--text-3);
+    font-style: italic;
+    background: var(--bg-alt);
+    padding: 0.75rem 1rem;
+    border-radius: var(--r-sm);
+    display: inline-block;
+    font-size: 1rem;
+}
+
+.word-synonyms, .word-antonyms {
+    margin-top: 1.25rem;
+    font-size: 0.95rem;
+    color: var(--text-2);
+    padding: 0.5rem 1rem;
+    background: var(--green-mist);
+    border-radius: var(--r-pill);
+    display: inline-block;
+    margin-right: 0.5rem;
+}
+
+.word-synonyms strong, .word-antonyms strong {
+    color: var(--green-dark);
+}
+
+.error-state, .empty-state, .welcome-state {
+    text-align: center;
+    padding: 5rem 2rem;
+    background: var(--surface);
+    border-radius: var(--r-lg);
+    box-shadow: var(--clay-sm);
+    border: 2px solid var(--green-pale);
+}
+
+.error-state i, .empty-state i, .welcome-state i {
+    font-size: 4.5rem;
+    color: var(--green-light);
+    margin-bottom: 2rem;
+    display: block;
+}
+
+.error-state i {
+    color: var(--danger);
+}
+
+.welcome-state h3 {
+    font-size: 1.75rem;
+    margin-bottom: 1rem;
+}
+
+.welcome-state p {
+    color: var(--text-3);
+    font-size: 1.1rem;
+}
+
+@media (max-width: 768px) {
+    .word-text {
+        font-size: 3rem;
+    }
+    
+    .word-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .word-actions {
+        width: 100%;
+    }
+    
+    .word-actions button {
+        width: 100%;
+    }
+}
+
+@media (max-width: 500px) {
+    .word-text {
+        font-size: 2.5rem;
+    }
+    
+    .search-input-group {
+        flex-direction: column;
+        border-radius: var(--r-md);
+        padding: 1rem;
+    }
+    
+    .search-input-group input {
+        padding: 0.5rem;
+        text-align: center;
+    }
+}
+</style>
+{% endblock %}

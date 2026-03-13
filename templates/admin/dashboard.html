@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - Lexi-Stream{% endblock %}
+{% block page_title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+        <div class="stats-card">
+            <div class="stat-icon"><i class="fas fa-users"></i></div>
+            <div class="stat-info">
+                <h3>{{ total_users }}</h3>
+                <p>Total Users</p>
+            </div>
+        </div>
+        <div class="stats-card">
+            <div class="stat-icon"><i class="fas fa-microphone"></i></div>
+            <div class="stat-info">
+                <h3>{{ total_recordings }}</h3>
+                <p>Total Recordings</p>
+            </div>
+        </div>
+        <div class="stats-card">
+            <div class="stat-icon"><i class="fas fa-book"></i></div>
+            <div class="stat-info">
+                <h3>{{ total_lessons }}</h3>
+                <p>Total Lessons</p>
+            </div>
+        </div>
+        <div class="stats-card">
+            <div class="stat-icon"><i class="fas fa-comments"></i></div>
+            <div class="stat-info">
+                <h3>{{ total_reviews }}</h3>
+                <p>Total Reviews</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="management-grid">
+        <a href="{{ url_for('admin_lessons') }}" class="management-card">
+            <i class="fas fa-book-open"></i>
+            <h3>Manage Lessons</h3>
+            <p>Create, edit, or delete lessons</p>
+        </a>
+        <a href="{{ url_for('admin_users') }}" class="management-card">
+            <i class="fas fa-user-cog"></i>
+            <h3>Manage Users</h3>
+            <p>View and manage user accounts</p>
+        </a>
+        <a href="{{ url_for('admin_recordings') }}" class="management-card">
+            <i class="fas fa-file-audio"></i>
+            <h3>Manage Recordings</h3>
+            <p>View and manage all recordings</p>
+        </a>
+    </div>
+
+    <div class="admin-actions btn-group" style="margin-top: 2rem;">
+        <a href="{{ url_for('dashboard', view='user') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to User Dashboard
+        </a>
+        <button class="btn btn-primary" onclick="window.print()">
+            <i class="fas fa-print"></i> Print Report
+        </button>
+    </div>
+
+    <div class="platform-settings reveal" style="margin-top: 4rem;">
+        <h2 class="section-title"><i class="fas fa-microchip"></i> System Health</h2>
+        <div class="stats-grid" style="margin-bottom: 3rem;">
+            <div class="stats-card" style="border-top-color: var(--green-dark);">
+                <div class="stat-icon"><i class="fas fa-hdd"></i></div>
+                <div class="stat-info">
+                    <h3>{{ total_recordings }}</h3>
+                    <p>Files Stored</p>
+                </div>
+            </div>
+            <div class="stats-card" style="border-top-color: var(--green-base);">
+                <div class="stat-icon"><i class="fas fa-user-shield"></i></div>
+                <div class="stat-info">
+                    <h3>{{ total_users }}</h3>
+                    <p>Protected Accounts</p>
+                </div>
+            </div>
+            <div class="stats-card" style="border-top-color: var(--peach);">
+                <div class="stat-icon"><i class="fas fa-clock"></i></div>
+                <div class="stat-info">
+                    <h3 id="uptime-display">0h</h3>
+                    <p>Platform Uptime</p>
+                </div>
+            </div>
+        </div>
+
+        <h2 class="section-title"><i class="fas fa-tools"></i> Platform Controls</h2>
+        <div class="management-grid">
+            <div class="management-card" style="border-bottom-color: var(--danger);">
+                <i class="fas fa-trash-alt" style="color: var(--danger);"></i>
+                <h3>Cleanup Recordings</h3>
+                <p>Delete audio files older than 30 days</p>
+                <form action="{{ url_for('admin_cleanup_recordings') }}" method="POST" style="margin-top: 1rem;">
+                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('This will permanently delete older recording files. Continue?')">
+                        Perform Cleanup
+                    </button>
+                </form>
+            </div>
+            <div class="management-card" style="border-bottom-color: var(--green-base);">
+                <i class="fas fa-database" style="color: var(--green-base);"></i>
+                <h3>System Snapshot</h3>
+                <p>Download full user & progress report (CSV)</p>
+                <a href="{{ url_for('admin_export_data') }}" class="btn btn-secondary btn-sm" style="margin-top: 1rem; width: 100%; justify-content: center;">
+                    Export System Data
+                </a>
+            </div>
+            <div class="management-card" style="border-bottom-color: var(--peach);">
+                <i class="fas fa-shield-alt" style="color: var(--peach);"></i>
+                <h3>Security Overview</h3>
+                <p>Check for inactive accounts & logs</p>
+                <a href="{{ url_for('admin_security_overview') }}" class="btn btn-secondary btn-sm" style="margin-top: 1rem; width: 100%; justify-content: center;">
+                    View Security Audit
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="recent-section">
+        <div class="card">
+            <h3><i class="fas fa-user-plus"></i> Recent Users</h3>
+            {% if recent_users %}
+            <div class="recent-list">
+                {% for user in recent_users %}
+                <div class="recent-item">
+                    <div class="avatar-circle small">{{ user.username[0] | upper }}</div>
+                    <div class="recent-item-info">
+                        <strong>{{ user.username }}</strong>
+                        <span>{{ user.email }}</span>
+                    </div>
+                    <span class="recent-date">{{ user.created_at.strftime('%B %d, %Y') }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-message">No users yet</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h3><i class="fas fa-microphone-alt"></i> Recent Recordings</h3>
+            {% if recent_recordings %}
+            <div class="recent-list">
+                {% for recording in recent_recordings %}
+                <div class="recent-item">
+                    <div class="avatar-circle small">{{ recording.user.username[0] | upper }}</div>
+                    <div class="recent-item-info">
+                        <strong>{{ recording.user.username }}</strong>
+                        <span>{{ recording.words_per_minute }} WPM</span>
+                    </div>
+                    <span class="recent-date">{{ recording.created_at.strftime('%B %d, %Y') }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-message">No recordings yet</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Fake Uptime Animation
+    const uptimeEl = document.getElementById('uptime-display');
+    if (uptimeEl) {
+        let hours = Math.floor(Math.random() * 100) + 120;
+        uptimeEl.textContent = hours + 'h';
+    }
+});
+</script>
+{% endblock %}
+

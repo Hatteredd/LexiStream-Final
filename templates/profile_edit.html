@@ -1,0 +1,357 @@
+{% extends "base.html" %} {% block title %}Edit Profile - Lexi-Stream{% endblock
+%} {% block content %}
+<div class="profile-edit-container">
+    <form
+        method="POST"
+        action="{{ url_for('edit_profile') }}"
+        enctype="multipart/form-data"
+        id="profileEditForm"
+        novalidate
+    >
+        <!-- ── Avatar Upload Card ─────────────────────────────── -->
+        <div class="card avatar-upload-card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i class="fas fa-camera"></i> Profile Photo
+                </h2>
+                <span class="card-subtitle"
+                    >Click or drag &amp; drop a new photo</span
+                >
+            </div>
+
+            <div
+                class="avatar-upload-zone"
+                id="avatarUploadZone"
+                role="button"
+                tabindex="0"
+                aria-label="Upload profile photo"
+            >
+                <!-- Preview wrapper -->
+                <div class="avatar-preview-wrapper">
+                    {% if user.avatar_url %}
+                    <img
+                        src="{{ user.avatar_url }}"
+                        alt="Current avatar"
+                        class="avatar-preview-img"
+                        id="avatarPreview"
+                    />
+                    <div
+                        class="avatar-preview-placeholder"
+                        id="avatarPlaceholder"
+                        style="display: none"
+                        aria-hidden="true"
+                    >
+                        <span
+                            >{{ (user.display_name or user.username)[:1]|upper
+                            }}</span
+                        >
+                    </div>
+                    {% else %}
+                    <img
+                        src=""
+                        alt="Avatar preview"
+                        class="avatar-preview-img"
+                        id="avatarPreview"
+                        style="display: none"
+                    />
+                    <div
+                        class="avatar-preview-placeholder"
+                        id="avatarPlaceholder"
+                    >
+                        <span
+                            >{{ (user.display_name or user.username)[:1]|upper
+                            }}</span
+                        >
+                    </div>
+                    {% endif %}
+
+                    <!-- Hover overlay -->
+                    <div class="avatar-upload-overlay" aria-hidden="true">
+                        <i class="fas fa-camera"></i>
+                        <span>Change Photo</span>
+                    </div>
+                </div>
+
+                <!-- Hidden inputs -->
+                <input
+                    type="file"
+                    id="avatar_file"
+                    name="avatar_file"
+                    accept="image/png,image/jpeg,image/gif,image/webp"
+                    class="avatar-file-input"
+                    tabindex="-1"
+                />
+                <input
+                    type="hidden"
+                    name="remove_avatar"
+                    id="removeAvatarInput"
+                    value="0"
+                />
+
+                <!-- Upload hint -->
+                <p class="avatar-upload-hint">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    PNG, JPG, GIF or WEBP &mdash; max 5 MB
+                </p>
+
+                <!-- Chosen filename badge -->
+                <p
+                    class="avatar-filename"
+                    id="avatarFilename"
+                    aria-live="polite"
+                ></p>
+
+                <!-- Remove button (only shown if user has an avatar) -->
+                {% if user.avatar_url %}
+                <button
+                    type="button"
+                    class="btn btn-sm btn-danger avatar-remove-btn"
+                    id="removeAvatarBtn"
+                >
+                    <i class="fas fa-trash-alt"></i> Remove Photo
+                </button>
+                {% endif %}
+            </div>
+            <!-- /.avatar-upload-zone -->
+        </div>
+        <!-- /.avatar-upload-card -->
+
+        <!-- ── Profile Details Card ───────────────────────────── -->
+        <div class="card profile-details-card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i class="fas fa-user-cog"></i> Profile Details
+                </h2>
+            </div>
+
+            <!-- Display Name -->
+            <div class="form-group">
+                <label for="display_name">Display Name</label>
+                <input
+                    type="text"
+                    id="display_name"
+                    name="display_name"
+                    value="{{ user.display_name or '' }}"
+                    maxlength="120"
+                    placeholder="Name shown on your profile (optional)"
+                    autocomplete="nickname"
+                />
+                <div class="form-hint-row">
+                    <span class="form-hint"
+                        >Defaults to your username if left empty.</span
+                    >
+                    <span
+                        class="char-count"
+                        id="displayNameCount"
+                        aria-live="polite"
+                        >0 / 120</span
+                    >
+                </div>
+            </div>
+
+            <!-- Bio -->
+            <div class="form-group">
+                <label for="bio">Bio</label>
+                <textarea
+                    id="bio"
+                    name="bio"
+                    rows="4"
+                    maxlength="500"
+                    placeholder="Tell others about your goals, interests, or learning journey..."
+                >
+{{ user.bio or '' }}</textarea
+                >
+                <div class="form-hint-row">
+                    <span class="form-hint">Share a bit about yourself.</span>
+                    <span class="char-count" id="bioCount" aria-live="polite"
+                        >0 / 500</span
+                    >
+                </div>
+            </div>
+
+            <!-- Location -->
+            <div class="form-group">
+                <label for="location">Location</label>
+                <input
+                    type="text"
+                    id="location"
+                    name="location"
+                    value="{{ user.location or '' }}"
+                    maxlength="120"
+                    placeholder="City, country, or institution (optional)"
+                    autocomplete="address-level2"
+                />
+                <div class="form-hint-row">
+                    <span class="form-hint"
+                        >Optional &mdash; e.g. Tokyo, Japan</span
+                    >
+                    <span
+                        class="char-count"
+                        id="locationCount"
+                        aria-live="polite"
+                        >0 / 120</span
+                    >
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i> Save Changes
+                </button>
+                <a href="{{ url_for('profile') }}" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Cancel
+                </a>
+            </div>
+        </div>
+        <!-- /.profile-details-card -->
+    </form>
+</div>
+<!-- /.profile-edit-container -->
+{% endblock %} {% block scripts %}
+<script>
+    (function () {
+        "use strict";
+
+        /* ── DOM refs ──────────────────────────────────────────── */
+        const zone = document.getElementById("avatarUploadZone");
+        const fileInput = document.getElementById("avatar_file");
+        const preview = document.getElementById("avatarPreview");
+        const placeholder = document.getElementById("avatarPlaceholder");
+        const filenameEl = document.getElementById("avatarFilename");
+        const removeBtn = document.getElementById("removeAvatarBtn");
+        const removeFlag = document.getElementById("removeAvatarInput");
+
+        /* ── Avatar upload zone interactions ───────────────────── */
+        if (zone && fileInput) {
+            /* Click anywhere on the zone → open file picker
+           (but not when clicking the "Remove" button) */
+            zone.addEventListener("click", function (e) {
+                if (
+                    removeBtn &&
+                    (e.target === removeBtn || removeBtn.contains(e.target))
+                ) {
+                    return;
+                }
+                fileInput.click();
+            });
+
+            /* Keyboard: Enter / Space triggers file picker */
+            zone.addEventListener("keydown", function (e) {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileInput.click();
+                }
+            });
+
+            /* Drag over */
+            zone.addEventListener("dragover", function (e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "copy";
+                zone.classList.add("drag-over");
+            });
+
+            /* Drag leave */
+            zone.addEventListener("dragleave", function (e) {
+                /* Only remove class when truly leaving the zone (not a child) */
+                if (!zone.contains(e.relatedTarget)) {
+                    zone.classList.remove("drag-over");
+                }
+            });
+
+            /* Drop */
+            zone.addEventListener("drop", function (e) {
+                e.preventDefault();
+                zone.classList.remove("drag-over");
+                const file = e.dataTransfer.files && e.dataTransfer.files[0];
+                if (file && file.type.startsWith("image/")) {
+                    applyFile(file);
+                }
+            });
+
+            /* File chosen via picker */
+            fileInput.addEventListener("change", function () {
+                if (this.files && this.files[0]) {
+                    applyFile(this.files[0]);
+                }
+            });
+        }
+
+        /* Load a File object into the preview */
+        function applyFile(file) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                if (preview) {
+                    preview.src = e.target.result;
+                    preview.style.display = "block";
+                }
+                if (placeholder) {
+                    placeholder.style.display = "none";
+                }
+                if (filenameEl) {
+                    filenameEl.textContent = "\u2713 " + file.name;
+                    filenameEl.classList.add("visible");
+                }
+                if (removeFlag) {
+                    removeFlag.value = "0";
+                }
+                if (zone) {
+                    zone.classList.add("has-image");
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /* Remove photo */
+        if (removeBtn) {
+            removeBtn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                if (preview) {
+                    preview.src = "";
+                    preview.style.display = "none";
+                }
+                if (placeholder) {
+                    placeholder.style.display = "flex";
+                }
+                if (filenameEl) {
+                    filenameEl.textContent = "";
+                    filenameEl.classList.remove("visible");
+                }
+                if (fileInput) {
+                    fileInput.value = "";
+                }
+                if (removeFlag) {
+                    removeFlag.value = "1";
+                }
+                if (zone) {
+                    zone.classList.remove("has-image");
+                }
+            });
+        }
+
+        /* ── Character counters ─────────────────────────────────── */
+        function initCounter(inputId, counterId, max) {
+            const input = document.getElementById(inputId);
+            const counter = document.getElementById(counterId);
+            if (!input || !counter) return;
+
+            function update() {
+                const n = input.value.length;
+                counter.textContent = n + " / " + max;
+                counter.classList.toggle(
+                    "char-count-warn",
+                    n > Math.floor(max * 0.85),
+                );
+                counter.classList.toggle("char-count-over", n >= max);
+            }
+
+            input.addEventListener("input", update);
+            update(); /* Initialise on page load with existing value */
+        }
+
+        initCounter("display_name", "displayNameCount", 120);
+        initCounter("bio", "bioCount", 500);
+        initCounter("location", "locationCount", 120);
+    })();
+</script>
+{% endblock %}
