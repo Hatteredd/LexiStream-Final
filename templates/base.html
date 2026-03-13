@@ -4,6 +4,13 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>{% block title %}Lexi-Stream{% endblock %}</title>
+        <script>
+            /* ── Immediate Theme Application ─────────────── */
+            (function () {
+                const savedTheme = localStorage.getItem("theme") || "light";
+                document.documentElement.setAttribute("data-theme", savedTheme);
+            })();
+        </script>
         <link
             rel="stylesheet"
             href="{{ url_for('static', filename='css/style.css') }}"
@@ -33,77 +40,138 @@
                 </div>
                 <div class="nav-right">
                     {% if current_user.is_authenticated %}
-                        <div class="nav-links">
-                            {% set is_admin = current_user.is_admin or current_user.role == 'admin' %}
-                            {% set on_admin = request.endpoint and request.endpoint.startswith('admin_') %}
+                    <div class="nav-links">
+                        {% set is_admin = current_user.is_admin or
+                        current_user.role == 'admin' %} {% set on_admin =
+                        request.endpoint and
+                        request.endpoint.startswith('admin_') %} {% if is_admin
+                        %}
+                        <a
+                            href="{{ url_for('admin_dashboard') }}"
+                            class="nav-link {% if request.endpoint == 'admin_dashboard' %}active{% endif %}"
+                        >
+                            <i class="fas fa-user-shield"></i> Admin
+                        </a>
 
-                            {% if is_admin %}
-                                <a href="{{ url_for('admin_dashboard') }}" class="nav-link {% if request.endpoint == 'admin_dashboard' %}active{% endif %}">
-                                    <i class="fas fa-user-shield"></i> Admin
-                                </a>
+                        {# When viewing admin pages, hide user-facing nav like
+                        Record/Tools/Progress #} {% if not on_admin %}
+                        <a
+                            href="{{ url_for('record') }}"
+                            class="nav-link {% if request.endpoint == 'record' %}active{% endif %}"
+                            >Record</a
+                        >
+                        <a
+                            href="{{ url_for('lessons') }}"
+                            class="nav-link {% if request.endpoint == 'lessons' %}active{% endif %}"
+                            >Lessons</a
+                        >
 
-                                {# When viewing admin pages, hide user-facing nav like Record/Tools/Progress #}
-                                {% if not on_admin %}
-                                    <a href="{{ url_for('record') }}" class="nav-link {% if request.endpoint == 'record' %}active{% endif %}">Record</a>
-                                    <a href="{{ url_for('lessons') }}" class="nav-link {% if request.endpoint == 'lessons' %}active{% endif %}">Lessons</a>
-                                    
-                                    <div class="nav-dropdown">
-                                        <button class="nav-dropdown-btn nav-link">
-                                            Tools
-                                            <i class="fas fa-chevron-down nav-chevron"></i>
-                                        </button>
-                                        <div class="nav-dropdown-content">
-                                            <a href="{{ url_for('dictionary') }}"><i class="fas fa-book"></i> Dictionary</a>
-                                            <a href="{{ url_for('grammar_checker') }}"><i class="fas fa-spell-check"></i> Grammar Checker</a>
-                                            <a href="{{ url_for('pronunciation') }}"><i class="fas fa-headphones-alt"></i> Pronunciation</a>
-                                        </div>
-                                    </div>
-
-                                    <div class="nav-dropdown">
-                                        <button class="nav-dropdown-btn nav-link">
-                                            Progress
-                                            <i class="fas fa-chevron-down nav-chevron"></i>
-                                        </button>
-                                        <div class="nav-dropdown-content">
-                                            <a href="{{ url_for('recordings') }}"><i class="fas fa-microphone"></i> My Recordings</a>
-                                            <a href="{{ url_for('progress') }}"><i class="fas fa-chart-line"></i> Analytics</a>
-                                            <a href="{{ url_for('vocabulary') }}"><i class="fas fa-bookmark"></i> Vocabulary</a>
-                                            <a href="{{ url_for('goals') }}"><i class="fas fa-bullseye"></i> Goals</a>
-                                            <a href="{{ url_for('reviews') }}"><i class="fas fa-star"></i> Reviews</a>
-                                        </div>
-                                    </div>
-                                {% endif %}
-                            {% else %}
-                                <a href="{{ url_for('record') }}" class="nav-link {% if request.endpoint == 'record' %}active{% endif %}">Record</a>
-                                <a href="{{ url_for('lessons') }}" class="nav-link {% if request.endpoint == 'lessons' %}active{% endif %}">Lessons</a>
-                                
-                                <div class="nav-dropdown">
-                                    <button class="nav-dropdown-btn nav-link">
-                                        Tools
-                                        <i class="fas fa-chevron-down nav-chevron"></i>
-                                    </button>
-                                    <div class="nav-dropdown-content">
-                                        <a href="{{ url_for('dictionary') }}"><i class="fas fa-book"></i> Dictionary</a>
-                                        <a href="{{ url_for('grammar_checker') }}"><i class="fas fa-spell-check"></i> Grammar Checker</a>
-                                        <a href="{{ url_for('pronunciation') }}"><i class="fas fa-headphones-alt"></i> Pronunciation</a>
-                                    </div>
-                                </div>
-
-                                <div class="nav-dropdown">
-                                    <button class="nav-dropdown-btn nav-link">
-                                        Progress
-                                        <i class="fas fa-chevron-down nav-chevron"></i>
-                                    </button>
-                                    <div class="nav-dropdown-content">
-                                        <a href="{{ url_for('recordings') }}"><i class="fas fa-microphone"></i> My Recordings</a>
-                                        <a href="{{ url_for('progress') }}"><i class="fas fa-chart-line"></i> Analytics</a>
-                                        <a href="{{ url_for('vocabulary') }}"><i class="fas fa-bookmark"></i> Vocabulary</a>
-                                        <a href="{{ url_for('goals') }}"><i class="fas fa-bullseye"></i> Goals</a>
-                                        <a href="{{ url_for('reviews') }}"><i class="fas fa-star"></i> Reviews</a>
-                                    </div>
-                                </div>
-                            {% endif %}
+                        <div class="nav-dropdown">
+                            <button class="nav-dropdown-btn nav-link">
+                                Tools
+                                <i class="fas fa-chevron-down nav-chevron"></i>
+                            </button>
+                            <div class="nav-dropdown-content">
+                                <a href="{{ url_for('dictionary') }}"
+                                    ><i class="fas fa-book"></i> Dictionary</a
+                                >
+                                <a href="{{ url_for('grammar_checker') }}"
+                                    ><i class="fas fa-spell-check"></i> Grammar
+                                    Checker</a
+                                >
+                                <a href="{{ url_for('pronunciation') }}"
+                                    ><i class="fas fa-headphones-alt"></i>
+                                    Pronunciation</a
+                                >
+                            </div>
                         </div>
+
+                        <div class="nav-dropdown">
+                            <button class="nav-dropdown-btn nav-link">
+                                Progress
+                                <i class="fas fa-chevron-down nav-chevron"></i>
+                            </button>
+                            <div class="nav-dropdown-content">
+                                <a href="{{ url_for('recordings') }}"
+                                    ><i class="fas fa-microphone"></i> My
+                                    Recordings</a
+                                >
+                                <a href="{{ url_for('progress') }}"
+                                    ><i class="fas fa-chart-line"></i>
+                                    Analytics</a
+                                >
+                                <a href="{{ url_for('vocabulary') }}"
+                                    ><i class="fas fa-bookmark"></i>
+                                    Vocabulary</a
+                                >
+                                <a href="{{ url_for('goals') }}"
+                                    ><i class="fas fa-bullseye"></i> Goals</a
+                                >
+                                <a href="{{ url_for('reviews') }}"
+                                    ><i class="fas fa-star"></i> Reviews</a
+                                >
+                            </div>
+                        </div>
+                        {% endif %} {% else %}
+                        <a
+                            href="{{ url_for('record') }}"
+                            class="nav-link {% if request.endpoint == 'record' %}active{% endif %}"
+                            >Record</a
+                        >
+                        <a
+                            href="{{ url_for('lessons') }}"
+                            class="nav-link {% if request.endpoint == 'lessons' %}active{% endif %}"
+                            >Lessons</a
+                        >
+
+                        <div class="nav-dropdown">
+                            <button class="nav-dropdown-btn nav-link">
+                                Tools
+                                <i class="fas fa-chevron-down nav-chevron"></i>
+                            </button>
+                            <div class="nav-dropdown-content">
+                                <a href="{{ url_for('dictionary') }}"
+                                    ><i class="fas fa-book"></i> Dictionary</a
+                                >
+                                <a href="{{ url_for('grammar_checker') }}"
+                                    ><i class="fas fa-spell-check"></i> Grammar
+                                    Checker</a
+                                >
+                                <a href="{{ url_for('pronunciation') }}"
+                                    ><i class="fas fa-headphones-alt"></i>
+                                    Pronunciation</a
+                                >
+                            </div>
+                        </div>
+
+                        <div class="nav-dropdown">
+                            <button class="nav-dropdown-btn nav-link">
+                                Progress
+                                <i class="fas fa-chevron-down nav-chevron"></i>
+                            </button>
+                            <div class="nav-dropdown-content">
+                                <a href="{{ url_for('recordings') }}"
+                                    ><i class="fas fa-microphone"></i> My
+                                    Recordings</a
+                                >
+                                <a href="{{ url_for('progress') }}"
+                                    ><i class="fas fa-chart-line"></i>
+                                    Analytics</a
+                                >
+                                <a href="{{ url_for('vocabulary') }}"
+                                    ><i class="fas fa-bookmark"></i>
+                                    Vocabulary</a
+                                >
+                                <a href="{{ url_for('goals') }}"
+                                    ><i class="fas fa-bullseye"></i> Goals</a
+                                >
+                                <a href="{{ url_for('reviews') }}"
+                                    ><i class="fas fa-star"></i> Reviews</a
+                                >
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
 
                     <div class="nav-divider"></div>
 
@@ -175,6 +243,11 @@
                         >Register</a
                     >
                     {% endif %}
+                    
+                    <button id="themeToggle" class="theme-toggle-btn" title="Toggle Dark Mode">
+                        <i class="fas fa-moon sun-icon"></i>
+                        <i class="fas fa-sun moon-icon"></i>
+                    </button>
                 </div>
             </div>
         </header>
@@ -225,13 +298,374 @@
         </main>
 
         <footer class="footer">
-            <p>
-                &copy; 2026 Lexi-Stream &mdash; Intelligent Phonetic Analysis
-                &amp; Literacy Framework
-            </p>
+            <div class="footer-inner">
+                <div class="footer-brand">
+                    <div class="footer-logo">
+                        <i class="fas fa-book-open"></i>
+                    </div>
+                    <span class="footer-name">Lexi-Stream</span>
+                </div>
+                <p class="footer-tagline">
+                    Intelligent Phonetic Analysis &amp; Literacy Framework
+                </p>
+                <div class="footer-links">
+                    <a href="{{ url_for('index') }}">Home</a>
+                    <span class="footer-dot"></span>
+                    <a href="{{ url_for('register') }}">Register</a>
+                    <span class="footer-dot"></span>
+                    <a href="{{ url_for('login') }}">Login</a>
+                </div>
+                <p class="footer-copy">
+                    &copy; 2026 Lexi-Stream &mdash; Built by
+                    <strong>Pabalan, Estanes, Matabile &amp; Ocampo</strong>
+                    &nbsp;&middot;&nbsp; BSIT-S-2A &nbsp;&middot;&nbsp;
+                    TUP-Taguig
+                </p>
+            </div>
         </footer>
 
         <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+        <style>
+            /* ════════════════════════════════════════════════════════
+               GLOBAL ENHANCEMENTS  — base.html inline styles
+            ════════════════════════════════════════════════════════ */
+
+            /* ── Page-load fade + slide-up ──────────────────────── */
+            body {
+                animation: pageIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+            }
+            @keyframes pageIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(8px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            /* ── Navbar: smooth hide/show + scroll shadow ────────── */
+            .navbar {
+                transition:
+                    transform 0.38s cubic-bezier(0.4, 0, 0.2, 1),
+                    background 0.3s ease,
+                    box-shadow 0.3s ease !important;
+                will-change: transform;
+            }
+            .navbar.scrolled {
+                background: rgba(15, 46, 30, 0.98) !important;
+                box-shadow:
+                    0 6px 0 rgba(10, 28, 18, 0.4),
+                    0 12px 32px rgba(10, 28, 18, 0.22) !important;
+            }
+
+            /* ── Nav-link active indicator underline ─────────────── */
+            .nav-link {
+                position: relative;
+            }
+            .nav-link.active::after {
+                content: "";
+                position: absolute;
+                bottom: 2px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 18px;
+                height: 3px;
+                background: var(--green-light);
+                border-radius: 2px;
+            }
+
+            /* ── Dropdown content: staggered item entrance ───────── */
+            .nav-dropdown-content a {
+                opacity: 0;
+                transform: translateY(-6px);
+                transition:
+                    opacity 0.18s ease,
+                    transform 0.18s ease,
+                    background 0.15s ease !important;
+            }
+            .nav-dropdown:hover .nav-dropdown-content a,
+            .nav-dropdown:focus-within .nav-dropdown-content a {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            .nav-dropdown:hover .nav-dropdown-content a:nth-child(1),
+            .nav-dropdown:focus-within .nav-dropdown-content a:nth-child(1) {
+                transition-delay: 0.04s !important;
+            }
+            .nav-dropdown:hover .nav-dropdown-content a:nth-child(2),
+            .nav-dropdown:focus-within .nav-dropdown-content a:nth-child(2) {
+                transition-delay: 0.08s !important;
+            }
+            .nav-dropdown:hover .nav-dropdown-content a:nth-child(3),
+            .nav-dropdown:focus-within .nav-dropdown-content a:nth-child(3) {
+                transition-delay: 0.12s !important;
+            }
+            .nav-dropdown:hover .nav-dropdown-content a:nth-child(4),
+            .nav-dropdown:focus-within .nav-dropdown-content a:nth-child(4) {
+                transition-delay: 0.16s !important;
+            }
+            .nav-dropdown:hover .nav-dropdown-content a:nth-child(5),
+            .nav-dropdown:focus-within .nav-dropdown-content a:nth-child(5) {
+                transition-delay: 0.2s !important;
+            }
+
+            /* ── Theme Toggle Button ── */
+            .theme-toggle-btn {
+                background: var(--surface);
+                color: var(--text-1);
+                border: none;
+                width: 40px;
+                height: 40px;
+                border-radius: 12px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.2rem;
+                box-shadow: var(--clay-sm);
+                transition: var(--t);
+                margin-left: 0.5rem;
+            }
+            .theme-toggle-btn:hover {
+                transform: translateY(-2px);
+                box-shadow: var(--clay-card-hover);
+                background: var(--green-mist);
+                color: var(--green-base);
+            }
+            .theme-toggle-btn:active {
+                transform: translateY(0);
+            }
+            
+            [data-theme="dark"] .sun-icon { display: none; }
+            [data-theme="light"] .moon-icon { display: none; }
+
+            /* ── Nav-logo icon micro bounce ──────────────────────── */
+            .nav-logo-icon {
+                transition:
+                    transform 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                    background 0.28s ease,
+                    box-shadow 0.28s ease !important;
+            }
+
+            /* ── Flash messages: entrance animation ─────────────── */
+            .flash-message {
+                animation: flashIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+            }
+            @keyframes flashIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(-14px) scale(0.97);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0) scale(1);
+                }
+            }
+
+            /* ── Input / textarea focus ring ─────────────────────── */
+            input:focus,
+            textarea:focus,
+            select:focus {
+                transition:
+                    border-color 0.22s ease,
+                    box-shadow 0.22s ease,
+                    outline 0.22s ease !important;
+            }
+
+            /* ── Button press micro-interaction ─────────────────── */
+            .btn,
+            .btn-primary,
+            button[type="submit"] {
+                transition:
+                    transform 0.18s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                    box-shadow 0.18s ease,
+                    background 0.22s ease !important;
+            }
+
+            /* ── Card hover lift (all inner-page cards) ──────────── */
+            .card,
+            .stats-card,
+            .management-card,
+            .lesson-card,
+            .recording-card,
+            .goal-card,
+            .vocab-card,
+            .review-item {
+                transition:
+                    transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                    box-shadow 0.3s ease,
+                    border-color 0.3s ease !important;
+                will-change: transform;
+            }
+            .card:hover,
+            .stats-card:hover,
+            .management-card:hover,
+            .lesson-card:hover,
+            .recording-card:hover,
+            .goal-card:hover,
+            .vocab-card:hover,
+            .review-item:hover {
+                transform: translateY(-4px) !important;
+            }
+
+            /* ── Page-section link smooth anchor offset ──────────── */
+            :target {
+                scroll-margin-top: 80px;
+            }
+
+            /* ── Selection color ─────────────────────────────────── */
+            ::selection {
+                background: var(--green-light);
+                color: var(--green-dark);
+            }
+
+            /* ── Focus visible ring (accessibility) ──────────────── */
+            :focus-visible {
+                outline: 3px solid var(--green-base);
+                outline-offset: 3px;
+                border-radius: var(--r-xs);
+            }
+
+            /* ── Footer ──────────────────────────────────────────── */
+            .footer {
+                background: var(--green-dark);
+                color: rgba(255, 255, 255, 0.75);
+                padding: 3rem 2rem 2rem;
+                margin-top: 4rem;
+                box-shadow: 0 -4px 0 rgba(10, 28, 18, 0.35);
+                position: relative;
+                overflow: hidden;
+            }
+            .footer::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background: radial-gradient(
+                    ellipse 70% 60% at 50% 120%,
+                    rgba(82, 179, 105, 0.08) 0%,
+                    transparent 70%
+                );
+                pointer-events: none;
+            }
+            .footer-inner {
+                max-width: 1300px;
+                margin: 0 auto;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 1rem;
+                text-align: center;
+                position: relative;
+                z-index: 1;
+            }
+            .footer-brand {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+            }
+            .footer-logo {
+                width: 40px;
+                height: 40px;
+                background: var(--green-light);
+                color: var(--green-dark);
+                border-radius: var(--r-sm);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.15rem;
+                box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
+                transition: transform 0.28s
+                    cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            }
+            .footer-logo:hover {
+                transform: scale(1.1) rotate(-5deg);
+            }
+            .footer-name {
+                font-size: 1.3rem;
+                font-weight: 900;
+                color: #fff;
+                letter-spacing: -0.02em;
+            }
+            .footer-tagline {
+                font-size: 0.84rem;
+                color: rgba(255, 255, 255, 0.48);
+                font-weight: 500;
+                letter-spacing: 0.02em;
+            }
+            .footer-links {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            .footer-links a {
+                color: rgba(255, 255, 255, 0.6);
+                font-size: 0.88rem;
+                font-weight: 600;
+                text-decoration: none;
+                transition:
+                    color 0.2s ease,
+                    transform 0.2s ease;
+                display: inline-block;
+            }
+            .footer-links a:hover {
+                color: var(--green-light);
+                transform: translateY(-1px);
+            }
+            .footer-dot {
+                width: 4px;
+                height: 4px;
+                background: rgba(255, 255, 255, 0.22);
+                border-radius: 50%;
+            }
+            .footer-copy {
+                font-size: 0.78rem;
+                color: rgba(255, 255, 255, 0.38);
+                margin-top: 0.25rem;
+                line-height: 1.6;
+            }
+            .footer-copy strong {
+                color: rgba(255, 255, 255, 0.62);
+                font-weight: 700;
+            }
+        </style>
+
+        <script>
+            /* ── Navbar scroll-shadow + scrolled class ─────────────── */
+            (function () {
+                var nav = document.querySelector(".navbar");
+                if (!nav) return;
+                window.addEventListener(
+                    "scroll",
+                    function () {
+                        if (window.scrollY > 12) {
+                            nav.classList.add("scrolled");
+                        } else {
+                            nav.classList.remove("scrolled");
+                        }
+                    },
+                    { passive: true },
+                );
+            })();
+
+            /* ── Theme Toggle Switcher ──────────────────────────── */
+            (function () {
+                const themeToggle = document.getElementById("themeToggle");
+                if (!themeToggle) return;
+
+                themeToggle.addEventListener("click", () => {
+                    const currentTheme = document.documentElement.getAttribute("data-theme");
+                    const newTheme = currentTheme === "dark" ? "light" : "dark";
+                    
+                    document.documentElement.setAttribute("data-theme", newTheme);
+                    localStorage.setItem("theme", newTheme);
+                });
+            })();
+        </script>
+
         {% block scripts %}{% endblock %}
     </body>
 </html>

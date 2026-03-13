@@ -16,15 +16,6 @@
 <div class="card reveal" style="margin-top: 1.75rem;">
     <form method="GET" action="{{ url_for('admin_lessons') }}" class="admin-filter-row">
         <div class="admin-filter-group">
-            <label for="category-filter"><i class="fas fa-tags"></i> Category</label>
-            <select id="category-filter" name="category">
-                <option value="all" {% if current_category == 'all' %}selected{% endif %}>All categories</option>
-                {% for cat in categories %}
-                <option value="{{ cat }}" {% if current_category == cat %}selected{% endif %}>{{ cat }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="admin-filter-group">
             <label for="difficulty-filter"><i class="fas fa-signal"></i> Difficulty</label>
             <select id="difficulty-filter" name="difficulty">
                 <option value="all" {% if current_difficulty == 'all' %}selected{% endif %}>All levels</option>
@@ -51,7 +42,6 @@
             <thead>
                 <tr>
                     <th>Title</th>
-                    <th>Category</th>
                     <th>Difficulty</th>
                     <th>Words</th>
                     <th>Date</th>
@@ -62,7 +52,6 @@
                 {% for lesson in lessons %}
                 <tr>
                     <td><strong>{{ lesson.title }}</strong></td>
-                    <td><span class="category-badge">{{ lesson.category }}</span></td>
                     <td>
                         <span class="badge {% if lesson.difficulty == 'Easy' %}badge-info{% elif lesson.difficulty == 'Medium' %}badge-warning{% else %}badge-danger{% endif %}">
                             {{ lesson.difficulty }}

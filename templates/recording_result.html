@@ -1,33 +1,701 @@
-{% extends "base.html" %}
+{% extends "base.html" %} {% block title %}Recording saved - Lexi-Stream{%
+endblock %} {% block content %}
+<style>
+    /* ── Voice Changer Panel ─────────────────────────────────────────────────── */
+    .vc-panel {
+        background: var(--surface-tint);
+        border: 1.5px solid var(--green-pale);
+        border-radius: var(--r-lg);
+        padding: 1.4rem 1.5rem;
+        margin-top: 1.1rem;
+        box-shadow: var(--clay-sm);
+    }
 
-{% block title %}Recording saved - Lexi-Stream{% endblock %}
+    .vc-panel-header {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 0.97rem;
+        font-weight: 800;
+        color: var(--text-1);
+        margin-bottom: 1.1rem;
+    }
+    .vc-panel-header i {
+        color: var(--green-base);
+        font-size: 1.05rem;
+    }
 
-{% block content %}
+    /* ── Animated "Playing…" badge ─────────────────────────────────────────── */
+    .vc-playing-badge {
+        display: none;
+        align-items: center;
+        gap: 4px;
+        margin-left: auto;
+        background: rgba(82, 179, 105, 0.15);
+        color: var(--green-mid);
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 0.22rem 0.7rem;
+        border-radius: var(--r-pill);
+        border: 1px solid var(--green-pale);
+    }
+    .vc-playing-badge.active {
+        display: inline-flex;
+    }
+
+    .vc-wave {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        height: 14px;
+    }
+    .vc-wave span {
+        display: inline-block;
+        width: 3px;
+        background: var(--green-base);
+        border-radius: 2px;
+        animation: vcBarAnim 0.7s ease-in-out infinite;
+    }
+    .vc-wave span:nth-child(1) {
+        height: 4px;
+        animation-delay: 0s;
+    }
+    .vc-wave span:nth-child(2) {
+        height: 10px;
+        animation-delay: 0.12s;
+    }
+    .vc-wave span:nth-child(3) {
+        height: 6px;
+        animation-delay: 0.24s;
+    }
+    .vc-wave span:nth-child(4) {
+        height: 12px;
+        animation-delay: 0.1s;
+    }
+    .vc-wave span:nth-child(5) {
+        height: 5px;
+        animation-delay: 0.35s;
+    }
+
+    @keyframes vcBarAnim {
+        0%,
+        100% {
+            transform: scaleY(1);
+        }
+        50% {
+            transform: scaleY(2.2);
+        }
+    }
+
+    /* ── Preset buttons ────────────────────────────────────────────────────── */
+    .vc-presets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-bottom: 1.1rem;
+    }
+    .vc-preset-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: var(--surface);
+        border: 1.5px solid var(--green-pale);
+        border-radius: var(--r-sm);
+        padding: 0.38rem 0.85rem;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: var(--text-2);
+        cursor: pointer;
+        transition: all 0.17s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        box-shadow: var(--clay-sm);
+        white-space: nowrap;
+        user-select: none;
+    }
+    .vc-preset-btn:hover {
+        border-color: var(--green-base);
+        color: var(--text-1);
+        transform: translateY(-2px);
+        box-shadow: var(--clay-card);
+    }
+    .vc-preset-btn.active {
+        background: var(--green-base);
+        color: #fff;
+        border-color: var(--green-mid);
+        box-shadow:
+            0 3px 0 var(--green-mid),
+            0 6px 14px rgba(45, 106, 79, 0.22);
+        transform: translateY(-1px);
+    }
+    .vc-preset-btn .vc-emoji {
+        font-size: 1rem;
+        line-height: 1;
+    }
+
+    /* ── Controls row (gender filter + voice dropdown) ────────────────────── */
+    .vc-controls-row {
+        display: flex;
+        gap: 1rem;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        margin-bottom: 1rem;
+    }
+    .vc-control {
+        display: flex;
+        flex-direction: column;
+        gap: 0.38rem;
+    }
+    .vc-control--grow {
+        flex: 1;
+        min-width: 160px;
+    }
+
+    .vc-control-label {
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: var(--text-3);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    /* Gender filter pills */
+    .vc-gender-btns {
+        display: flex;
+        gap: 0.3rem;
+    }
+    .vc-gender-btn {
+        background: var(--surface);
+        border: 1.5px solid var(--green-pale);
+        border-radius: var(--r-pill);
+        padding: 0.3rem 0.82rem;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: var(--text-2);
+        cursor: pointer;
+        transition: all 0.16s;
+    }
+    .vc-gender-btn:hover {
+        border-color: var(--green-base);
+        color: var(--green-mid);
+    }
+    .vc-gender-btn.active {
+        background: var(--green-dark);
+        color: #fff;
+        border-color: var(--green-dark);
+        box-shadow: 0 2px 0 rgba(10, 28, 18, 0.3);
+    }
+
+    /* Voice dropdown */
+    .vc-select {
+        width: 100%;
+        background: var(--surface);
+        border: 1.5px solid var(--green-pale);
+        border-radius: var(--r-sm);
+        padding: 0.44rem 0.8rem;
+        font-size: 0.88rem;
+        color: var(--text-1);
+        cursor: pointer;
+        transition: border-color 0.2s;
+    }
+    .vc-select:focus {
+        outline: none;
+        border-color: var(--green-base);
+    }
+
+    /* ── Sliders ───────────────────────────────────────────────────────────── */
+    .vc-sliders {
+        display: flex;
+        flex-direction: column;
+        gap: 0.7rem;
+        margin-bottom: 1.25rem;
+    }
+    .vc-slider-row {
+        display: grid;
+        grid-template-columns: 96px 1fr 40px;
+        align-items: center;
+        gap: 0.65rem;
+    }
+    .vc-slider-label {
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: var(--text-2);
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+    .vc-slider-label i {
+        color: var(--green-base);
+        width: 14px;
+        text-align: center;
+    }
+
+    .vc-range {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 5px;
+        background: linear-gradient(
+            90deg,
+            var(--green-base) var(--fill, 50%),
+            var(--green-mist) var(--fill, 50%)
+        );
+        border-radius: 99px;
+        outline: none;
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+    .vc-range::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--green-base);
+        border: 2px solid #fff;
+        box-shadow: 0 1px 5px rgba(45, 106, 79, 0.35);
+        cursor: grab;
+        transition:
+            transform 0.15s,
+            box-shadow 0.15s;
+    }
+    .vc-range::-webkit-slider-thumb:hover {
+        transform: scale(1.25);
+        box-shadow: 0 2px 8px rgba(45, 106, 79, 0.45);
+    }
+    .vc-range::-webkit-slider-thumb:active {
+        cursor: grabbing;
+        transform: scale(1.1);
+    }
+    .vc-range::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--green-base);
+        border: 2px solid #fff;
+        box-shadow: 0 1px 5px rgba(45, 106, 79, 0.35);
+        cursor: grab;
+    }
+    .vc-range-val {
+        font-size: 0.8rem;
+        font-weight: 800;
+        color: var(--green-mid);
+        text-align: right;
+        min-width: 34px;
+    }
+
+    /* ── Play / Stop buttons ───────────────────────────────────────────────── */
+    .vc-actions {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .vc-play-btn {
+        flex: 1;
+        min-width: 160px;
+        justify-content: center;
+    }
+    .vc-play-btn.is-playing {
+        background: var(--peach) !important;
+        color: var(--text-1) !important;
+        border-color: var(--peach) !important;
+        box-shadow: var(--clay-btn-peach) !important;
+    }
+
+    /* ── Divider ───────────────────────────────────────────────────────────── */
+    .vc-divider {
+        border: none;
+        border-top: 1.5px solid var(--green-mist);
+        margin: 1rem 0;
+    }
+
+    /* ── No-TTS notice ─────────────────────────────────────────────────────── */
+    .vc-no-tts {
+        font-size: 0.88rem;
+        color: var(--text-3);
+        font-style: italic;
+        text-align: center;
+        padding: 0.75rem 0;
+    }
+
+    /* ══════════════════════════════════════════════════════════════════════════
+       PRONUNCIATION ANALYTICS SECTION
+       ══════════════════════════════════════════════════════════════════════════ */
+    .pron-analytics {
+        background: var(--surface);
+        border: 2px solid var(--green-pale);
+        border-top: 4px solid var(--green-base);
+        border-radius: var(--r-lg);
+        padding: 1.4rem 1.5rem 1.6rem;
+        margin-bottom: 0;
+    }
+    .pron-analytics > h4 {
+        font-size: 0.98rem;
+        font-weight: 800;
+        color: var(--text-1);
+        margin-bottom: 1.2rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .pron-analytics > h4 i {
+        color: var(--green-base);
+    }
+
+    /* ── Top row: score ring + POS bars ──────────────────────────────────── */
+    .pron-top-row {
+        display: flex;
+        gap: 1.5rem;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+    }
+
+    /* Score ring */
+    .pron-score-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.3rem;
+        flex-shrink: 0;
+    }
+    .pron-score-ring {
+        position: relative;
+        width: 120px;
+        height: 120px;
+    }
+    .pron-score-ring svg {
+        transform: rotate(-90deg);
+        overflow: visible;
+    }
+    .pron-ring-bg {
+        fill: none;
+        stroke: var(--green-mist);
+        stroke-width: 10;
+    }
+    .pron-ring-fill {
+        fill: none;
+        stroke-width: 10;
+        stroke-linecap: round;
+        transition: stroke-dasharray 0.9s ease;
+    }
+    .pron-ring-inner {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+    }
+    .pron-ring-number {
+        font-size: 2.1rem;
+        font-weight: 900;
+        color: var(--text-1);
+        line-height: 1;
+    }
+    .pron-ring-pct {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--text-3);
+        align-self: flex-end;
+        margin-bottom: 5px;
+    }
+    .pron-score-label {
+        font-weight: 800;
+        font-size: 0.95rem;
+        color: var(--text-1);
+    }
+    .pron-score-sublabel {
+        font-size: 0.75rem;
+        color: var(--text-3);
+    }
+
+    /* POS accuracy bars */
+    .pron-pos-panel {
+        flex: 1;
+        min-width: 220px;
+    }
+    .pron-panel-heading {
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: var(--text-3);
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        margin-bottom: 0.8rem;
+    }
+    .pron-pos-row {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        margin-bottom: 0.38rem;
+    }
+    .pron-pos-name {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--text-2);
+        width: 86px;
+        flex-shrink: 0;
+    }
+    .pron-bar-track {
+        flex: 1;
+        height: 9px;
+        background: var(--green-mist);
+        border-radius: var(--r-pill);
+        overflow: hidden;
+    }
+    .pron-bar-fill {
+        height: 100%;
+        border-radius: var(--r-pill);
+        transition: width 0.8s ease;
+    }
+    .pron-bar-fill.bar-good {
+        background: linear-gradient(90deg, #52b369, #95d5a5);
+    }
+    .pron-bar-fill.bar-warn {
+        background: linear-gradient(90deg, #f59e0b, #fcd34d);
+    }
+    .pron-bar-fill.bar-bad {
+        background: linear-gradient(90deg, #e53935, #ff7474);
+    }
+    .pron-pct-label {
+        font-size: 0.78rem;
+        font-weight: 800;
+        width: 34px;
+        text-align: right;
+        flex-shrink: 0;
+    }
+    .pct-good {
+        color: var(--green-base);
+    }
+    .pct-warn {
+        color: #d97706;
+    }
+    .pct-bad {
+        color: var(--danger);
+    }
+    .pron-pos-examples {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.28rem;
+        margin: 0.15rem 0 0.5rem 90px;
+    }
+
+    /* ── Shared sub-section title ─────────────────────────────────────────── */
+    .pron-section {
+        margin-top: 1.3rem;
+        padding-top: 1.2rem;
+        border-top: 1.5px solid var(--green-mist);
+    }
+    .pron-section-title {
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: var(--text-3);
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 0.85rem;
+    }
+    .pron-section-title i {
+        color: var(--green-base);
+    }
+
+    /* ── Example word chips ───────────────────────────────────────────────── */
+    .pron-ex-chip {
+        display: inline-block;
+        background: var(--green-mist);
+        color: var(--text-2);
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.15rem 0.5rem;
+        border-radius: var(--r-pill);
+        border: 1px solid var(--green-pale);
+        font-family: "Courier New", monospace;
+    }
+
+    /* ── Phonetic pattern cards ───────────────────────────────────────────── */
+    .pron-pattern-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+        gap: 0.7rem;
+    }
+    .pron-pattern-card {
+        border-radius: var(--r-md, 10px);
+        padding: 0.85rem 0.95rem;
+        border: 2px solid;
+        background: var(--surface);
+    }
+    .pron-pattern-card.sev-high {
+        border-color: rgba(229, 57, 53, 0.35);
+        background: rgba(229, 57, 53, 0.04);
+    }
+    .pron-pattern-card.sev-medium {
+        border-color: rgba(245, 158, 11, 0.4);
+        background: rgba(245, 158, 11, 0.05);
+    }
+    .pron-pattern-card.sev-low {
+        border-color: var(--green-pale);
+        background: var(--green-mist);
+    }
+    .pron-pattern-header {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.45rem;
+    }
+    .pron-sev-badge {
+        font-size: 0.62rem;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        padding: 0.13rem 0.48rem;
+        border-radius: var(--r-pill);
+        flex-shrink: 0;
+    }
+    .pron-sev-badge.sev-high {
+        background: #fde8e8;
+        color: #c62828;
+    }
+    .pron-sev-badge.sev-medium {
+        background: #fef3c7;
+        color: #b45309;
+    }
+    .pron-sev-badge.sev-low {
+        background: var(--green-mist);
+        color: var(--green-mid, #2d6a4f);
+    }
+    .pron-pattern-name {
+        font-size: 0.85rem;
+        font-weight: 800;
+        color: var(--text-1);
+    }
+    .pron-pattern-desc {
+        font-size: 0.78rem;
+        color: var(--text-2);
+        line-height: 1.5;
+        margin: 0 0 0.5rem 0;
+    }
+    .pron-pattern-examples {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.28rem;
+    }
+
+    /* ── Weak word cards ──────────────────────────────────────────────────── */
+    .pron-word-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+        gap: 0.7rem;
+    }
+    .pron-word-card {
+        background: var(--surface-tint);
+        border: 2px solid var(--green-pale);
+        border-radius: var(--r-md, 10px);
+        padding: 0.85rem 0.95rem;
+        transition: box-shadow 0.2s;
+    }
+    .pron-word-card:hover {
+        box-shadow: var(--clay-sm);
+    }
+    .pron-word-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.3rem;
+    }
+    .pron-word-text {
+        font-size: 1.08rem;
+        font-weight: 900;
+        color: var(--text-1);
+    }
+    .pron-word-cat {
+        font-size: 0.66rem;
+        font-weight: 700;
+        color: var(--green-mid, #2d6a4f);
+        background: var(--green-mist);
+        padding: 0.13rem 0.5rem;
+        border-radius: var(--r-pill);
+        border: 1px solid var(--green-pale);
+        white-space: nowrap;
+    }
+    .pron-word-phonetic {
+        font-family: "Courier New", monospace;
+        font-size: 0.8rem;
+        color: var(--text-3);
+        margin-bottom: 0.42rem;
+        letter-spacing: 0.02em;
+    }
+    .pron-word-error {
+        font-size: 0.78rem;
+        color: #c62828;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.32rem;
+        line-height: 1.45;
+    }
+    .pron-word-error i {
+        flex-shrink: 0;
+        margin-top: 2px;
+        font-size: 0.72rem;
+    }
+
+    /* ── Responsive ───────────────────────────────────────────────────────── */
+    @media (max-width: 560px) {
+        .pron-top-row {
+            flex-direction: column;
+            align-items: center;
+        }
+        .pron-pos-panel {
+            width: 100%;
+        }
+        .pron-pos-examples {
+            margin-left: 0;
+        }
+        .pron-pattern-grid,
+        .pron-word-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
 <div class="recordings-container">
-    <h1 class="page-title"><i class="fas fa-check-circle"></i> Recording saved</h1>
-    <p class="result-subtitle">Here’s what you said and some feedback from your coach.</p>
+    <h1 class="page-title">
+        <i class="fas fa-check-circle"></i> Recording saved
+    </h1>
+    <p class="result-subtitle">
+        Here&rsquo;s what you said and some feedback from your coach.
+    </p>
 
     <div class="recording-result-card">
+        <!-- Header -->
         <div class="recording-header">
             <h3>Recording #{{ recording.id }}</h3>
-            <span class="recording-date">{{ recording.created_at.strftime('%B %d, %Y at %H:%M') }}</span>
+            <span class="recording-date">
+                {{ recording.created_at.strftime('%B %d, %Y at %H:%M') }}
+            </span>
         </div>
 
+        <!-- Lesson practiced (if any) -->
         {% if recording.lesson %}
         <div class="result-section practiced-lesson">
             <h4><i class="fas fa-book-open"></i> Lesson you practiced</h4>
             <div class="result-content scroll-box">
-                <h5 style="margin-top: 0;">{{ recording.lesson.title }}</h5>
+                <h5 style="margin-top: 0">{{ recording.lesson.title }}</h5>
                 <p>{{ recording.lesson.content }}</p>
             </div>
         </div>
         {% endif %}
+
+        <!-- Stats row -->
         <div class="recording-stats">
             <div class="stat-badge">
-                <i class="fas fa-tachometer-alt"></i> {{ recording.words_per_minute }} WPM
+                <i class="fas fa-tachometer-alt"></i> {{
+                recording.words_per_minute }} WPM
             </div>
             <div class="stat-badge">
-                <i class="fas fa-clock"></i> {{ "%.1f"|format(recording.duration_seconds) }}s
+                <i class="fas fa-clock"></i> {{
+                "%.1f"|format(recording.duration_seconds) }}s
             </div>
             {% if recording.score is not none %}
             <div class="stat-badge">
@@ -36,6 +704,7 @@
             {% endif %}
         </div>
 
+        <!-- What you said -->
         <div class="result-section what-you-said">
             <h4><i class="fas fa-quote-left"></i> What you said</h4>
             <div class="result-content scroll-box">
@@ -47,37 +716,340 @@
             </div>
         </div>
 
+        <!-- Audio playback -->
         <div class="result-section">
             <h4><i class="fas fa-play-circle"></i> Listen to your recording</h4>
             <div class="result-content">
                 <audio
                     controls
-                    style="width: 100%; margin-top: 0.4rem;"
-                    src="{{ url_for('uploaded_file', filename='recordings/' + recording.filename) }}">
+                    style="width: 100%; margin-top: 0.4rem"
+                    src="{{ url_for('uploaded_file', filename='recordings/' + recording.filename) }}"
+                >
                     Your browser does not support audio playback.
                 </audio>
             </div>
         </div>
 
+        <!-- ══════════════════════════════════════════════════════════
+             AI FEEDBACK + VOICE CHANGER
+        ══════════════════════════════════════════════════════════ -->
         {% if recording.ai_feedback %}
         <div class="result-section ai-feedback">
-            <h4><i class="fas fa-robot"></i> AI feedback</h4>
-            <div class="result-content ai-feedback-text scroll-box">
-                <p>{{ recording.ai_feedback }}</p>
-                <button class="btn btn-secondary" type="button" style="margin-top: 10px;" onclick='speakWord({{ recording.ai_feedback|tojson }})'>
-                    <i class="fas fa-volume-up"></i> Hear this feedback
-                </button>
+            <h4><i class="fas fa-robot"></i> AI Feedback</h4>
+
+            <!-- Feedback text -->
+            <div
+                class="result-content ai-feedback-text scroll-box"
+                id="aiFeedbackBox"
+            >
+                <p id="aiFeedbackText">{{ recording.ai_feedback }}</p>
             </div>
+
+            <!-- ── Voice Changer Panel ── -->
+            <div class="vc-panel" id="vcPanel">
+                <!-- Panel header + animated playing badge -->
+                <div class="vc-panel-header">
+                    <i class="fas fa-headphones-alt"></i>
+                    Voice Changer &amp; Feedback Reader
+                    <span class="vc-playing-badge" id="vcPlayingBadge">
+                        <span class="vc-wave">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </span>
+                        &nbsp;Playing&hellip;
+                    </span>
+                </div>
+
+                <!-- ── Presets ── -->
+                <div class="vc-presets" id="vcPresets">
+                    <button class="vc-preset-btn active" data-preset="normal">
+                        <span class="vc-emoji">🎙️</span> Normal
+                    </button>
+                    <button class="vc-preset-btn" data-preset="deep-male">
+                        <span class="vc-emoji">👨</span> Deep Male
+                    </button>
+                    <button class="vc-preset-btn" data-preset="high-female">
+                        <span class="vc-emoji">👩</span> High Female
+                    </button>
+                    <button class="vc-preset-btn" data-preset="child">
+                        <span class="vc-emoji">👧</span> Child
+                    </button>
+                    <button class="vc-preset-btn" data-preset="robot">
+                        <span class="vc-emoji">🤖</span> Robot
+                    </button>
+                    <button class="vc-preset-btn" data-preset="narrator">
+                        <span class="vc-emoji">📖</span> Narrator
+                    </button>
+                    <button class="vc-preset-btn" data-preset="slow">
+                        <span class="vc-emoji">🐢</span> Slow
+                    </button>
+                    <button class="vc-preset-btn" data-preset="fast">
+                        <span class="vc-emoji">⚡</span> Fast
+                    </button>
+                </div>
+
+                <hr class="vc-divider" />
+
+                <!-- ── Gender filter + Voice dropdown ── -->
+                <div class="vc-controls-row">
+                    <div class="vc-control">
+                        <span class="vc-control-label">Filter by gender</span>
+                        <div class="vc-gender-btns" id="vcGenderBtns">
+                            <button
+                                class="vc-gender-btn active"
+                                data-gender="all"
+                            >
+                                All
+                            </button>
+                            <button class="vc-gender-btn" data-gender="female">
+                                ♀ Female
+                            </button>
+                            <button class="vc-gender-btn" data-gender="male">
+                                ♂ Male
+                            </button>
+                        </div>
+                    </div>
+                    <div class="vc-control vc-control--grow">
+                        <span class="vc-control-label">Voice</span>
+                        <select id="vcVoiceSelect" class="vc-select">
+                            <option value="-1">⏳ Loading voices…</option>
+                        </select>
+                    </div>
+                </div>
+
+                <hr class="vc-divider" />
+
+                <!-- ── Sliders ── -->
+                <div class="vc-sliders">
+                    <div class="vc-slider-row">
+                        <span class="vc-slider-label">
+                            <i class="fas fa-music"></i> Pitch
+                        </span>
+                        <input
+                            type="range"
+                            class="vc-range"
+                            id="vcPitch"
+                            min="0.3"
+                            max="2.0"
+                            step="0.05"
+                            value="1.0"
+                        />
+                        <span class="vc-range-val" id="vcPitchVal">1.0</span>
+                    </div>
+                    <div class="vc-slider-row">
+                        <span class="vc-slider-label">
+                            <i class="fas fa-tachometer-alt"></i> Speed
+                        </span>
+                        <input
+                            type="range"
+                            class="vc-range"
+                            id="vcRate"
+                            min="0.4"
+                            max="1.8"
+                            step="0.05"
+                            value="0.9"
+                        />
+                        <span class="vc-range-val" id="vcRateVal">0.9</span>
+                    </div>
+                    <div class="vc-slider-row">
+                        <span class="vc-slider-label">
+                            <i class="fas fa-volume-up"></i> Volume
+                        </span>
+                        <input
+                            type="range"
+                            class="vc-range"
+                            id="vcVolume"
+                            min="0.0"
+                            max="1.0"
+                            step="0.05"
+                            value="1.0"
+                        />
+                        <span class="vc-range-val" id="vcVolumeVal">1.0</span>
+                    </div>
+                </div>
+
+                <!-- ── Play / Stop ── -->
+                <div class="vc-actions">
+                    <button class="btn btn-primary vc-play-btn" id="vcPlayBtn">
+                        <i class="fas fa-play"></i>&nbsp; Play Feedback
+                    </button>
+                    <button class="btn btn-secondary" id="vcStopBtn" disabled>
+                        <i class="fas fa-stop"></i>&nbsp; Stop
+                    </button>
+                </div>
+            </div>
+            <!-- /.vc-panel -->
         </div>
+        <!-- /.result-section -->
+
         {% else %}
         <div class="result-section ai-feedback">
-            <h4><i class="fas fa-robot"></i> AI feedback</h4>
+            <h4><i class="fas fa-robot"></i> AI Feedback</h4>
             <div class="result-content">
-                <p class="muted">Feedback wasn’t generated for this recording. You can still see it in My Recordings.</p>
+                <p class="muted">
+                    Feedback wasn&rsquo;t generated for this recording. You can
+                    still see it in My Recordings.
+                </p>
             </div>
         </div>
         {% endif %}
 
+        <!-- ══════════════════════════════════════════════════════════
+             PRONUNCIATION ANALYTICS
+        ══════════════════════════════════════════════════════════ -->
+        {% if pronunciation_data %} {% set pscore =
+        pronunciation_data.pronunciation_score | int %} {% if pscore >= 80 %} {%
+        set ring_color = "#52b369" %} {% set score_label = "Great" %} {% set
+        score_sub = "Keep it up!" %} {% elif pscore >= 60 %} {% set ring_color =
+        "#f59e0b" %} {% set score_label = "Needs Work" %} {% set score_sub =
+        "Practice regularly" %} {% else %} {% set ring_color = "#e53935" %} {%
+        set score_label = "Weak" %} {% set score_sub = "Focus on basics" %} {%
+        endif %} {% set cat_labels = { 'th_blend': 'th- Blend',
+        'consonant_cluster': 'Consonant Cluster', 'vowel_sound': 'Vowel Sound',
+        'silent_letter': 'Silent Letter', 'word_stress': 'Word Stress',
+        'final_consonant': 'Final Consonant', 'r_sound': 'r- Sound', 'l_sound':
+        'l- Sound', 'sh_sound': 'sh-/ch- Sound', 'vowel_reduction': 'Vowel
+        Reduction', 'other': 'General' } %}
+        <div class="result-section pron-analytics">
+            <h4><i class="fas fa-chart-bar"></i> Pronunciation Analytics</h4>
+
+            <!-- ── Score ring + POS bars ───────────────────────────── -->
+            <div class="pron-top-row">
+                <!-- Circular score ring -->
+                <div class="pron-score-wrap">
+                    <div class="pron-score-ring">
+                        <svg viewBox="0 0 120 120" width="120" height="120">
+                            <circle
+                                class="pron-ring-bg"
+                                cx="60"
+                                cy="60"
+                                r="50"
+                            />
+                            <circle
+                                class="pron-ring-fill"
+                                cx="60"
+                                cy="60"
+                                r="50"
+                                stroke="{{ ring_color }}"
+                                style="stroke-dasharray: {{ (pscore / 100 * 314.16) | round(1) }} 314.16"
+                            />
+                        </svg>
+                        <div class="pron-ring-inner">
+                            <span class="pron-ring-number">{{ pscore }}</span>
+                            <span class="pron-ring-pct">%</span>
+                        </div>
+                    </div>
+                    <div class="pron-score-label">{{ score_label }}</div>
+                    <div class="pron-score-sublabel">{{ score_sub }}</div>
+                </div>
+
+                <!-- Part-of-speech accuracy bars -->
+                {% if pronunciation_data.pos_breakdown %}
+                <div class="pron-pos-panel">
+                    <div class="pron-panel-heading">
+                        Accuracy by Part of Speech
+                    </div>
+                    {% for item in pronunciation_data.pos_breakdown %} {% set
+                    acc = item.accuracy | int %} {% if acc >= 80 %} {% set
+                    bar_cls = "bar-good" %}{% set pct_cls = "pct-good" %} {%
+                    elif acc >= 60 %} {% set bar_cls = "bar-warn" %}{% set
+                    pct_cls = "pct-warn" %} {% else %} {% set bar_cls =
+                    "bar-bad" %}{% set pct_cls = "pct-bad" %} {% endif %}
+                    <div class="pron-pos-row">
+                        <span class="pron-pos-name">{{ item.pos }}</span>
+                        <div class="pron-bar-track">
+                            <div
+                                class="pron-bar-fill {{ bar_cls }}"
+                                style="width: {{ acc }}%"
+                            ></div>
+                        </div>
+                        <span class="pron-pct-label {{ pct_cls }}"
+                            >{{ acc }}%</span
+                        >
+                    </div>
+                    {% if item.weak_examples %}
+                    <div class="pron-pos-examples">
+                        {% for ex in item.weak_examples %}
+                        <span class="pron-ex-chip">{{ ex }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %} {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            <!-- /.pron-top-row -->
+
+            <!-- ── Phonetic patterns ──────────────────────────────── -->
+            {% if pronunciation_data.phonetic_patterns %}
+            <div class="pron-section">
+                <div class="pron-section-title">
+                    <i class="fas fa-wave-square"></i>
+                    Phonetic Patterns to Work On
+                </div>
+                <div class="pron-pattern-grid">
+                    {% for p in pronunciation_data.phonetic_patterns %} {% set
+                    sev = p.severity | lower %}
+                    <div class="pron-pattern-card sev-{{ sev }}">
+                        <div class="pron-pattern-header">
+                            <span class="pron-sev-badge sev-{{ sev }}">
+                                {{ sev | upper }}
+                            </span>
+                            <span class="pron-pattern-name"
+                                >{{ p.pattern }}</span
+                            >
+                        </div>
+                        <p class="pron-pattern-desc">{{ p.description }}</p>
+                        {% if p.example_words %}
+                        <div class="pron-pattern-examples">
+                            {% for ew in p.example_words %}
+                            <span class="pron-ex-chip">{{ ew }}</span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- ── Specific words to focus on ────────────────────── -->
+            {% if pronunciation_data.weak_words %}
+            <div class="pron-section">
+                <div class="pron-section-title">
+                    <i class="fas fa-spell-check"></i>
+                    Specific Words to Focus On
+                </div>
+                <div class="pron-word-grid">
+                    {% for w in pronunciation_data.weak_words %}
+                    <div class="pron-word-card">
+                        <div class="pron-word-top">
+                            <span class="pron-word-text">{{ w.word }}</span>
+                            <span class="pron-word-cat">
+                                {{ cat_labels.get(w.phoneme_category,
+                                w.phoneme_category | replace('_',' ') | title)
+                                }}
+                            </span>
+                        </div>
+                        {% if w.phonetic %}
+                        <div class="pron-word-phonetic">{{ w.phonetic }}</div>
+                        {% endif %}
+                        <div class="pron-word-error">
+                            <i class="fas fa-exclamation-circle"></i>
+                            {{ w.likely_error }}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        <!-- /.pron-analytics -->
+        {% endif %}
+
+        <!-- Nav actions -->
         <div class="recording-actions btn-group">
             <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i> Finish &amp; go back
@@ -90,6 +1062,411 @@
             </a>
         </div>
     </div>
+    <!-- /.recording-result-card -->
 </div>
-{% endblock %}
+<!-- /.recordings-container -->
+{% endblock %} {% block scripts %}
+<script>
+    (function () {
+        "use strict";
 
+        /* ── 1. Guard: TTS not supported ─────────────────────────────────── */
+        if (!("speechSynthesis" in window)) {
+            var panel = document.getElementById("vcPanel");
+            if (panel) {
+                panel.innerHTML =
+                    '<p class="vc-no-tts">' +
+                    '<i class="fas fa-exclamation-triangle"></i> ' +
+                    "Your browser does not support Text-to-Speech. " +
+                    "Try Chrome, Edge, or Safari." +
+                    "</p>";
+            }
+            return;
+        }
+
+        /* ── 2. Preset definitions ───────────────────────────────────────── */
+        var PRESETS = {
+            normal: { pitch: 1.0, rate: 0.9, gender: "auto" },
+            "deep-male": { pitch: 0.6, rate: 0.82, gender: "male" },
+            "high-female": { pitch: 1.55, rate: 1.0, gender: "female" },
+            child: { pitch: 1.75, rate: 1.1, gender: "female" },
+            robot: { pitch: 0.3, rate: 0.75, gender: "auto" },
+            narrator: { pitch: 0.85, rate: 0.78, gender: "male" },
+            slow: { pitch: 1.0, rate: 0.55, gender: "auto" },
+            fast: { pitch: 1.0, rate: 1.45, gender: "auto" },
+        };
+
+        /* ── 3. Female / Male name heuristics ────────────────────────────── */
+        var FEMALE_HINTS = [
+            "samantha",
+            "victoria",
+            "zira",
+            "susan",
+            "hazel",
+            "kate",
+            "serena",
+            "moira",
+            "fiona",
+            "tessa",
+            "karen",
+            "veena",
+            "allison",
+            "ava",
+            "nova",
+            "aria",
+            "jenny",
+            "emma",
+            "isabella",
+            "clara",
+            "sarah",
+            "emily",
+            "alice",
+            "hannah",
+            "joanna",
+            "salli",
+            "ivy",
+            "kendra",
+            "kimberly",
+            "ruth",
+            "linda",
+            "lisa",
+            "donna",
+            "mary",
+            "female",
+            "woman",
+            "girl",
+            "natasha",
+            "karen",
+            "microsoft zira",
+            "google uk english female",
+        ];
+        var MALE_HINTS = [
+            "alex",
+            "daniel",
+            "fred",
+            "jorge",
+            "lee",
+            "oliver",
+            "thomas",
+            "arthur",
+            "david",
+            "mark",
+            "james",
+            "richard",
+            "william",
+            "aaron",
+            "joey",
+            "justin",
+            "matthew",
+            "benjamin",
+            "stephen",
+            "brian",
+            "john",
+            "mike",
+            "ryan",
+            "tom",
+            "chris",
+            "george",
+            "henry",
+            "male",
+            "man",
+            "boy",
+            "google uk english male",
+            "microsoft david",
+            "microsoft mark",
+        ];
+
+        function guessGender(voice) {
+            var n = (voice.name + " " + voice.voiceURI).toLowerCase();
+            if (
+                FEMALE_HINTS.some(function (h) {
+                    return n.indexOf(h) !== -1;
+                })
+            )
+                return "female";
+            if (
+                MALE_HINTS.some(function (h) {
+                    return n.indexOf(h) !== -1;
+                })
+            )
+                return "male";
+            return "other";
+        }
+
+        /* ── 4. State ────────────────────────────────────────────────────── */
+        var allVoices = []; // all English voices from the browser
+        var filteredVoices = []; // voices currently shown in the dropdown
+        var currentGender = "all";
+        var currentPreset = "normal";
+        var isPlaying = false;
+
+        /* ── 5. DOM refs ─────────────────────────────────────────────────── */
+        var feedbackText =
+            (document.getElementById("aiFeedbackText") || {}).textContent || "";
+        var voiceSelect = document.getElementById("vcVoiceSelect");
+        var pitchRange = document.getElementById("vcPitch");
+        var rateRange = document.getElementById("vcRate");
+        var volumeRange = document.getElementById("vcVolume");
+        var pitchVal = document.getElementById("vcPitchVal");
+        var rateVal = document.getElementById("vcRateVal");
+        var volumeVal = document.getElementById("vcVolumeVal");
+        var playBtn = document.getElementById("vcPlayBtn");
+        var stopBtn = document.getElementById("vcStopBtn");
+        var playingBadge = document.getElementById("vcPlayingBadge");
+
+        /* ── 6. Load & filter voices ─────────────────────────────────────── */
+        function loadVoices() {
+            var raw = window.speechSynthesis.getVoices();
+            // Prefer English; fall back to all if none found
+            allVoices = raw.filter(function (v) {
+                return v.lang.toLowerCase().startsWith("en");
+            });
+            if (allVoices.length === 0) allVoices = raw;
+            rebuildDropdown();
+        }
+
+        function rebuildDropdown() {
+            if (!voiceSelect) return;
+
+            if (currentGender === "all") {
+                filteredVoices = allVoices.slice();
+            } else {
+                filteredVoices = allVoices.filter(function (v) {
+                    return guessGender(v) === currentGender;
+                });
+                // If filter yields nothing, fall back to all voices
+                if (filteredVoices.length === 0) {
+                    filteredVoices = allVoices.slice();
+                }
+            }
+
+            // Remember previously selected index so we can try to keep it
+            var prevName = voiceSelect.options[voiceSelect.selectedIndex]
+                ? voiceSelect.options[voiceSelect.selectedIndex].text
+                : "";
+
+            voiceSelect.innerHTML = "";
+            filteredVoices.forEach(function (v, idx) {
+                var genderTag = guessGender(v);
+                var glyph =
+                    genderTag === "female"
+                        ? "♀ "
+                        : genderTag === "male"
+                          ? "♂ "
+                          : "◆ ";
+                var opt = document.createElement("option");
+                opt.value = idx;
+                opt.textContent = glyph + v.name + " (" + v.lang + ")";
+                if (v.name === prevName) opt.selected = true;
+                voiceSelect.appendChild(opt);
+            });
+
+            if (voiceSelect.options.length === 0) {
+                var fallback = document.createElement("option");
+                fallback.value = -1;
+                fallback.textContent =
+                    "⚠ No voices found — using browser default";
+                voiceSelect.appendChild(fallback);
+            }
+        }
+
+        // Chrome needs onvoiceschanged; Firefox & Safari populate synchronously
+        if (window.speechSynthesis.onvoiceschanged !== undefined) {
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+        loadVoices(); // also call immediately for Safari / Firefox
+
+        /* ── 7. Apply a preset ───────────────────────────────────────────── */
+        function applyPreset(key) {
+            var p = PRESETS[key];
+            if (!p) return;
+
+            currentPreset = key;
+
+            // Update slider values
+            pitchRange.value = p.pitch;
+            rateRange.value = p.rate;
+            pitchVal.textContent = p.pitch.toFixed(2);
+            rateVal.textContent = p.rate.toFixed(2);
+
+            updateRangeFill(pitchRange);
+            updateRangeFill(rateRange);
+
+            // Update gender filter if the preset has a preference
+            if (p.gender !== "auto") {
+                setGender(p.gender);
+            }
+
+            // Highlight the active preset button
+            document.querySelectorAll(".vc-preset-btn").forEach(function (btn) {
+                btn.classList.toggle("active", btn.dataset.preset === key);
+            });
+
+            // If currently playing, restart with new settings
+            if (isPlaying) {
+                speak();
+            }
+        }
+
+        /* ── 8. Gender filter ────────────────────────────────────────────── */
+        function setGender(gender) {
+            currentGender = gender;
+            document.querySelectorAll(".vc-gender-btn").forEach(function (btn) {
+                btn.classList.toggle("active", btn.dataset.gender === gender);
+            });
+            rebuildDropdown();
+        }
+
+        /* ── 9. Slider fill (visual gradient) ───────────────────────────── */
+        function updateRangeFill(input) {
+            var min = parseFloat(input.min);
+            var max = parseFloat(input.max);
+            var val = parseFloat(input.value);
+            var pct = (((val - min) / (max - min)) * 100).toFixed(1) + "%";
+            input.style.setProperty("--fill", pct);
+        }
+
+        [pitchRange, rateRange, volumeRange].forEach(function (el) {
+            if (el) updateRangeFill(el);
+        });
+
+        /* ── 10. Speak ───────────────────────────────────────────────────── */
+        function speak() {
+            window.speechSynthesis.cancel();
+
+            var text = feedbackText.trim();
+            if (!text) return;
+
+            var utterance = new SpeechSynthesisUtterance(text);
+            utterance.pitch = parseFloat(pitchRange.value);
+            utterance.rate = parseFloat(rateRange.value);
+            utterance.volume = parseFloat(volumeRange.value);
+
+            // Pick the selected voice
+            var selIdx = parseInt(voiceSelect.value, 10);
+            if (selIdx >= 0 && filteredVoices[selIdx]) {
+                utterance.voice = filteredVoices[selIdx];
+                utterance.lang = filteredVoices[selIdx].lang;
+            } else {
+                utterance.lang = "en-US";
+            }
+
+            utterance.onstart = function () {
+                isPlaying = true;
+                playBtn.innerHTML =
+                    '<i class="fas fa-pause"></i>&nbsp; Playing…';
+                playBtn.classList.add("is-playing");
+                stopBtn.disabled = false;
+                if (playingBadge) playingBadge.classList.add("active");
+            };
+
+            utterance.onend = utterance.onerror = function () {
+                resetPlayState();
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function stopSpeech() {
+            window.speechSynthesis.cancel();
+            resetPlayState();
+        }
+
+        function resetPlayState() {
+            isPlaying = false;
+            playBtn.innerHTML =
+                '<i class="fas fa-play"></i>&nbsp; Play Feedback';
+            playBtn.classList.remove("is-playing");
+            stopBtn.disabled = true;
+            if (playingBadge) playingBadge.classList.remove("active");
+        }
+
+        /* ── 11. Event listeners ─────────────────────────────────────────── */
+
+        // Play / Stop buttons
+        if (playBtn) {
+            playBtn.addEventListener("click", function () {
+                if (isPlaying) {
+                    stopSpeech();
+                } else {
+                    speak();
+                }
+            });
+        }
+
+        if (stopBtn) {
+            stopBtn.addEventListener("click", function () {
+                stopSpeech();
+            });
+        }
+
+        // Preset buttons
+        document.querySelectorAll(".vc-preset-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                applyPreset(btn.dataset.preset);
+            });
+        });
+
+        // Gender filter buttons
+        document.querySelectorAll(".vc-gender-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                setGender(btn.dataset.gender);
+                // Clear the preset's gender preference so user's choice sticks
+                document
+                    .querySelectorAll(".vc-preset-btn")
+                    .forEach(function (pb) {
+                        pb.classList.remove("active");
+                    });
+            });
+        });
+
+        // Sliders — update displayed value + gradient fill in real time
+        pitchRange.addEventListener("input", function () {
+            pitchVal.textContent = parseFloat(this.value).toFixed(2);
+            updateRangeFill(this);
+            // Deselect any active preset (user is customising manually)
+            document.querySelectorAll(".vc-preset-btn").forEach(function (btn) {
+                btn.classList.remove("active");
+            });
+        });
+
+        rateRange.addEventListener("input", function () {
+            rateVal.textContent = parseFloat(this.value).toFixed(2);
+            updateRangeFill(this);
+            document.querySelectorAll(".vc-preset-btn").forEach(function (btn) {
+                btn.classList.remove("active");
+            });
+        });
+
+        volumeRange.addEventListener("input", function () {
+            volumeVal.textContent = parseFloat(this.value).toFixed(2);
+            updateRangeFill(this);
+        });
+
+        // Voice dropdown change — deselect any active preset
+        if (voiceSelect) {
+            voiceSelect.addEventListener("change", function () {
+                document
+                    .querySelectorAll(".vc-preset-btn")
+                    .forEach(function (btn) {
+                        btn.classList.remove("active");
+                    });
+            });
+        }
+
+        // Stop TTS when user leaves the page
+        window.addEventListener("pagehide", function () {
+            window.speechSynthesis.cancel();
+        });
+        window.addEventListener("beforeunload", function () {
+            window.speechSynthesis.cancel();
+        });
+        document.addEventListener("visibilitychange", function () {
+            if (document.hidden) window.speechSynthesis.cancel();
+        });
+
+        /* ── 12. Init ────────────────────────────────────────────────────── */
+        applyPreset("normal");
+    })();
+</script>
+{% endblock %}

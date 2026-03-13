@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}User Progress Report - Admin{% endblock %}
+{% block page_title %}User Progress Report{% endblock %}
+
+{% block content %}
+<div class="admin-header-actions reveal">
+    <div class="btn-group">
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+        <a href="{{ url_for('admin_users') }}" class="btn btn-primary">
+            <i class="fas fa-users"></i> Manage Users
+        </a>
+    </div>
+</div>
+
+<div class="progress-report-container reveal" style="margin-top: 2rem;">
+    <div class="card" style="padding: 0; overflow: hidden; border: none;">
+        <div class="card-header" style="background: var(--green-pale); padding: 1.5rem;">
+            <h3 style="margin: 0; color: var(--green-dark);">
+                <i class="fas fa-trophy"></i> Top Performing Users
+            </h3>
+            <p style="margin: 0.5rem 0 0; color: var(--text-3); font-size: 0.9rem;">
+                Ranked by Average Words Per Minute (WPM)
+            </p>
+        </div>
+        <table class="table progress-table">
+            <thead>
+                <tr>
+                    <th style="width: 60px;">Rank</th>
+                    <th>User</th>
+                    <th>Proficiency</th>
+                    <th>Avg WPM</th>
+                    <th>Total Recordings</th>
+                    <th>Total Minutes</th>
+                    <th>Last Active</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for stats in user_stats %}
+                <tr>
+                    <td class="rank-cell">
+                        {% if loop.index == 1 %}
+                            <span class="rank-medal gold"><i class="fas fa-medal"></i> 1</span>
+                        {% elif loop.index == 2 %}
+                            <span class="rank-medal silver"><i class="fas fa-medal"></i> 2</span>
+                        {% elif loop.index == 3 %}
+                            <span class="rank-medal bronze"><i class="fas fa-medal"></i> 3</span>
+                        {% else %}
+                            <span class="rank-number">{{ loop.index }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="user-cell">
+                            <div class="avatar-circle small">{{ stats.username[0] | upper }}</div>
+                            <strong>{{ stats.username }}</strong>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge proficiency-badge {{ stats.proficiency | lower }}">
+                            {{ stats.proficiency }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="wpm-display">
+                            <span class="wpm-value {% if stats.avg_wpm >= 100 %}high{% elif stats.avg_wpm >= 60 %}medium{% else %}low{% endif %}">
+                                {{ stats.avg_wpm }}
+                            </span>
+                            <small>WPM</small>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="count-badge">{{ stats.total_recordings }}</span>
+                    </td>
+                    <td>{{ stats.total_minutes }}m</td>
+                    <td class="text-muted">
+                        {% if stats.last_active %}
+                            {{ stats.last_active.strftime('%Y-%m-%d') }}
+                        {% else %}
+                            Never
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="btn-group">
+                            <a href="{{ url_for('admin_user_details', user_id=stats.user_id) }}" class="btn btn-sm btn-secondary" title="View Full Analysis">
+                                <i class="fas fa-search"></i>
+                            </a>
+                            <a href="{{ url_for('admin_user_report', user_id=stats.user_id) }}" target="_blank" class="btn btn-sm btn-primary" title="Generate Report">
+                                <i class="fas fa-file-pdf"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<style>
+.btn-group { display: flex; gap: 4px; }
+.btn-sm { padding: 4px 8px; font-size: 0.8rem; }
+.progress-table th { background: #f8fafc; color: #64748b; font-weight: 600; font-size: 0.85rem; }
+.user-cell { display: flex; align-items: center; gap: 0.75rem; }
+
+/* Rank Styling */
+.rank-cell { text-align: center; }
+.rank-medal { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.9rem; }
+.rank-medal.gold { background: #fef9c3; color: #a16207; border: 1px solid #fde047; }
+.rank-medal.silver { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+.rank-medal.bronze { background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }
+.rank-number { font-weight: 700; color: #94a3b8; font-size: 1rem; }
+
+/* Badges */
+.proficiency-badge { font-size: 0.75rem; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; font-weight: 700; }
+.proficiency-badge.beginner { background: #e0f2fe; color: #0369a1; }
+.proficiency-badge.intermediate { background: #fef3c7; color: #92400e; }
+.proficiency-badge.advanced { background: #dcfce7; color: #166534; }
+
+.count-badge { background: #f1f5f9; color: #475569; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; }
+
+/* WPM */
+.wpm-display { display: flex; align-items: baseline; gap: 4px; }
+.wpm-value { font-weight: 800; font-size: 1.1rem; }
+.wpm-value.high { color: #059669; }
+.wpm-value.medium { color: #d97706; }
+.wpm-value.low { color: #dc2626; }
+.wpm-display small { color: #94a3b8; font-weight: 600; font-size: 0.75rem; }
+
+/* Status */
+.status-indicator { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 700; }
+.status-indicator.excellent { color: #059669; }
+.status-indicator.active { color: #0369a1; }
+.status-indicator.inactive { color: #94a3b8; }
+</style>
+{% endblock %}

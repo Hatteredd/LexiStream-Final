@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Lexi-Stream User Report: {{ user.username }}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --green-dark: #1b4332;
+            --green-base: #2d6a4f;
+            --green-pale: #d8f3dc;
+            --text-1: #1a1a1a;
+            --text-3: #666666;
+            --bg-page: #ffffff;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text-1);
+            line-height: 1.6;
+            background: var(--bg-page);
+            padding: 40px;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .report-header {
+            border-bottom: 2px solid var(--green-base);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+        .brand h1 {
+            color: var(--green-dark);
+            margin: 0;
+            font-size: 28px;
+        }
+        .report-meta {
+            text-align: right;
+            color: var(--text-3);
+            font-size: 14px;
+        }
+        .user-info {
+            display: flex;
+            gap: 40px;
+            margin-bottom: 40px;
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        .user-info h2 {
+            margin-top: 0;
+            color: var(--green-dark);
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        .stat-box {
+            border: 1px solid #e2e8f0;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-box .value {
+            display: block;
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--green-base);
+        }
+        .stat-box .label {
+            font-size: 12px;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--text-3);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th {
+            text-align: left;
+            background: #f1f5f9;
+            padding: 12px;
+            border-bottom: 2px solid #e2e8f0;
+            font-size: 14px;
+        }
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 14px;
+        }
+        .wpm-high { color: #059669; font-weight: 700; }
+        .wpm-medium { color: #d97706; font-weight: 700; }
+        .wpm-low { color: #dc2626; font-weight: 700; }
+        
+        @media print {
+            .no-print { display: none; }
+            body { padding: 0; }
+            .stat-box { border: 1px solid #ccc; }
+        }
+        .print-btn {
+            background: var(--green-base);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print" style="margin-bottom: 30px; display: flex; justify-content: flex-end;">
+        <button onclick="window.print()" class="print-btn">
+            <i class="fas fa-print"></i> Print to PDF
+        </button>
+    </div>
+
+    <div class="report-header">
+        <div class="brand">
+            <h1>Lexi-Stream</h1>
+            <p>English Language Proficiency Report</p>
+        </div>
+        <div class="report-meta">
+            <p><strong>Generated on:</strong> {{ now.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+            <p><strong>Period:</strong> 
+                {% if start_date %}{{ start_date.strftime('%Y-%m-%d') }}{% else %}Start{% endif %} 
+                to 
+                {{ end_date.strftime('%Y-%m-%d') }}
+            </p>
+        </div>
+    </div>
+
+    <div class="user-info">
+        <div>
+            <h2>Student: {{ user.username }}</h2>
+            <p><strong>Email:</strong> {{ user.email }}</p>
+            <p><strong>Proficiency Level:</strong> {{ user.proficiency_level }}</p>
+            <p><strong>Joined:</strong> {{ user.created_at.strftime('%Y-%m-%d') }}</p>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-box">
+            <span class="value">{{ stats.avg_wpm }}</span>
+            <span class="label">Average WPM</span>
+        </div>
+        <div class="stat-box">
+            <span class="value">{{ stats.total_minutes }}</span>
+            <span class="label">Practice Minutes</span>
+        </div>
+        <div class="stat-box">
+            <span class="value">{{ stats.avg_score }}</span>
+            <span class="label">Average Score</span>
+        </div>
+        <div class="stat-box">
+            <span class="value">{{ stats.total_recordings }}</span>
+            <span class="label">Total Sessions</span>
+        </div>
+    </div>
+
+    <h3>Practice History Details</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Date & Time</th>
+                <th>Lesson / Activity</th>
+                <th>Reading Speed (WPM)</th>
+                <th>Duration</th>
+                <th>Score</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for h in history %}
+            <tr>
+                <td>{{ h.date }}</td>
+                <td>{{ h.lesson_title }}</td>
+                <td>
+                    <span class="{% if h.wpm >= 100 %}wpm-high{% elif h.wpm >= 60 %}wpm-medium{% else %}wpm-low{% endif %}">
+                        {{ h.wpm }} WPM
+                    </span>
+                </td>
+                <td>{{ h.duration }}s</td>
+                <td>{{ h.score if h.score > 0 else 'N/A' }} / 5</td>
+            </tr>
+            {% endfor %}
+            {% if not history %}
+            <tr>
+                <td colspan="5" style="text-align: center; padding: 40px; color: var(--text-3);">
+                    No activity recorded for this period.
+                </td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+
+    <div style="margin-top: 60px; border-top: 1px solid #eee; padding-top: 20px; font-size: 12px; color: var(--text-3); text-align: center;">
+        <p>&copy; {{ now.year }} Lexi-Stream English Learning Platform. All rights reserved.</p>
+    </div>
+
+    <script>
+        // Auto-open print dialog if needed, or user can click the button
+    </script>
+</body>
+</html>

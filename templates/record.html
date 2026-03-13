@@ -1,15 +1,371 @@
-{% extends "base.html" %}
+{% extends "base.html" %} {% block title %}Record - Lexi-Stream{% endblock %} {%
+block content %} {% set limit_min = (max_seconds // 60) %} {% set limit_sec =
+(max_seconds % 60) %} {% set limit_str = "%02d:%02d" | format(limit_min,
+limit_sec) %}
 
-{% block title %}Record - Lexi-Stream{% endblock %}
+<style>
+    /* ── Recording-limit notice bar ───────────────────────────────── */
+    .rec-limit-notice {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        background: var(--green-mist);
+        border: 1.5px solid var(--green-pale);
+        border-left: 5px solid var(--green-base);
+        border-radius: var(--r-sm);
+        padding: 0.75rem 1.2rem;
+        font-size: 0.9rem;
+        color: var(--text-2);
+        margin-bottom: 1.6rem;
+    }
+    .rec-limit-notice i {
+        color: var(--green-base);
+        font-size: 1.1rem;
+        flex-shrink: 0;
+    }
+    .rec-limit-notice strong {
+        color: var(--text-1);
+    }
+    .rec-limit-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        background: var(--green-base);
+        color: #fff;
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        padding: 0.22rem 0.7rem;
+        border-radius: var(--r-pill);
+        margin-left: 0.2rem;
+        vertical-align: middle;
+        box-shadow: 0 2px 6px rgba(45, 106, 79, 0.3);
+    }
 
-{% block content %}
+    /* ── Timer block  (elapsed / max + progress bar + sub-text) ───── */
+    .timer-block {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        width: 100%;
+        max-width: 340px;
+    }
+    .timer-row {
+        display: flex;
+        align-items: baseline;
+        gap: 0.3rem;
+        line-height: 1;
+    }
+    .timer-sep {
+        font-size: 1.9rem;
+        font-weight: 700;
+        color: var(--text-4);
+        margin: 0 0.05rem;
+    }
+    .timer-max {
+        font-size: 1.9rem;
+        font-weight: 700;
+        color: var(--text-3);
+    }
+
+    /* colour states applied by JS */
+    #timer.warn {
+        color: var(--warning);
+    }
+    #timer.danger {
+        color: var(--danger);
+        animation: timerPulse 0.75s ease-in-out infinite;
+    }
+    @keyframes timerPulse {
+        0%,
+        100% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0.5;
+        }
+    }
+
+    /* ── Progress bar ──────────────────────────────────────────────── */
+    .rec-progress-track {
+        width: 100%;
+        height: 10px;
+        background: var(--green-mist);
+        border-radius: var(--r-pill);
+        overflow: hidden;
+        box-shadow: inset 0 2px 4px rgba(27, 67, 50, 0.09);
+    }
+    .rec-progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(
+            90deg,
+            var(--green-base),
+            var(--green-light)
+        );
+        border-radius: var(--r-pill);
+        transition:
+            width 0.25s ease,
+            background 0.4s ease;
+        box-shadow: 0 1px 5px rgba(82, 179, 105, 0.4);
+    }
+    .rec-progress-fill.warn {
+        background: linear-gradient(90deg, #fb8c00, #fdb44a);
+        box-shadow: 0 1px 5px rgba(251, 140, 0, 0.4);
+    }
+    .rec-progress-fill.danger {
+        background: linear-gradient(90deg, #e53935, #ff6b6b);
+        box-shadow: 0 1px 5px rgba(229, 57, 53, 0.4);
+    }
+
+    /* ── Sub-text row: score hint (left) + time remaining (right) ─── */
+    .timer-subtext {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        font-size: 0.83rem;
+        color: var(--text-3);
+    }
+    #timeLeftLabel {
+        font-weight: 700;
+        color: var(--text-3);
+        transition: color 0.3s;
+    }
+    #timeLeftLabel.warn {
+        color: var(--warning);
+    }
+    #timeLeftLabel.danger {
+        color: var(--danger);
+    }
+
+    /* ── "Limit reached" status pill ──────────────────────────────── */
+    .status-indicator.limit-hit {
+        background: rgba(229, 57, 53, 0.1);
+        color: var(--danger);
+        border-color: rgba(229, 57, 53, 0.35);
+    }
+
+    /* ══════════════════════════════════════════════════════════════
+       ── LIVE TRANSCRIPTION PANEL ──────────────────────────────────
+       ══════════════════════════════════════════════════════════════ */
+
+    .live-transcript-panel {
+        margin-top: 1.75rem;
+        border: 2px solid var(--green-pale);
+        border-top: 4px solid var(--green-base);
+        border-radius: var(--r-lg);
+        background: var(--surface);
+        box-shadow: 0 4px 18px rgba(27, 67, 50, 0.07);
+        overflow: hidden;
+    }
+
+    /* Header bar */
+    .live-transcript-header {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        background: var(--green-mist);
+        padding: 0.6rem 1.1rem;
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: var(--text-1);
+        border-bottom: 1.5px solid var(--green-pale);
+    }
+    .live-transcript-header i {
+        color: var(--green-base);
+        font-size: 1rem;
+    }
+    .live-transcript-header .ltp-title {
+        flex: 1;
+    }
+
+    /* Pulsing "listening" dot */
+    .live-transcript-dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--green-base);
+        box-shadow: 0 0 0 0 rgba(45, 106, 79, 0.55);
+        animation: ltpDotPulse 1.4s ease-in-out infinite;
+        flex-shrink: 0;
+    }
+    .live-transcript-dot.paused {
+        background: var(--text-4);
+        animation: none;
+        box-shadow: none;
+    }
+    @keyframes ltpDotPulse {
+        0% {
+            box-shadow: 0 0 0 0 rgba(45, 106, 79, 0.6);
+        }
+        60% {
+            box-shadow: 0 0 0 8px rgba(45, 106, 79, 0);
+        }
+        100% {
+            box-shadow: 0 0 0 0 rgba(45, 106, 79, 0);
+        }
+    }
+
+    /* Transcript text area */
+    .live-transcript-box {
+        min-height: 88px;
+        max-height: 220px;
+        overflow-y: auto;
+        padding: 1rem 1.25rem;
+        font-size: 1.05rem;
+        line-height: 1.75;
+        color: var(--text-1);
+        background: var(--surface);
+        word-break: break-word;
+        scroll-behavior: smooth;
+    }
+
+    /* Placeholder text shown before first speech */
+    .live-transcript-placeholder {
+        color: var(--text-4);
+        font-style: italic;
+        font-size: 0.95rem;
+        user-select: none;
+    }
+
+    /* Finalized words – solid */
+    .transcript-final {
+        color: var(--text-1);
+        font-weight: 500;
+    }
+
+    /* Interim words already "passed" within the current phrase */
+    .transcript-interim-old {
+        color: var(--text-3);
+        font-style: italic;
+    }
+
+    /* The current word being actively recognised – highlighted */
+    .transcript-interim-new {
+        color: var(--green-deep, #1b4332);
+        font-weight: 700;
+        font-style: italic;
+        background: rgba(82, 179, 105, 0.18);
+        border-radius: 3px;
+        padding: 0 3px;
+        border-bottom: 2px solid var(--green-base);
+        transition: background 0.15s;
+    }
+
+    /* Blinking cursor */
+    .transcript-cursor {
+        display: inline-block;
+        width: 2px;
+        color: var(--green-base);
+        font-weight: 700;
+        margin-left: 1px;
+        animation: cursorBlink 1s step-end infinite;
+    }
+    .transcript-cursor.hidden {
+        visibility: hidden;
+    }
+    @keyframes cursorBlink {
+        0%,
+        100% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0;
+        }
+    }
+
+    /* Footer bar: word count (left) + API status (right) */
+    .live-transcript-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.45rem 1.1rem;
+        background: var(--green-mist);
+        border-top: 1.5px solid var(--green-pale);
+        font-size: 0.8rem;
+        color: var(--text-3);
+        gap: 1rem;
+    }
+    #wordCountLabel {
+        font-weight: 700;
+        color: var(--green-dark, #2d6a4f);
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+    #speechAPIStatus {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--text-4);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.18rem 0.6rem;
+        border-radius: var(--r-pill);
+        background: transparent;
+        transition:
+            background 0.25s,
+            color 0.25s;
+    }
+    /* ⚙ server mode  – neutral blue-grey pill */
+    #speechAPIStatus.server-mode {
+        background: rgba(100, 116, 139, 0.12);
+        color: #475569;
+        border: 1px solid rgba(100, 116, 139, 0.25);
+    }
+    /* live (Web Speech API active) – green pill */
+    #speechAPIStatus.live-mode {
+        background: rgba(45, 106, 79, 0.1);
+        color: var(--green-dark, #2d6a4f);
+        border: 1px solid rgba(45, 106, 79, 0.22);
+    }
+    /* done – plain */
+    #speechAPIStatus.done-mode {
+        background: transparent;
+        color: var(--text-4);
+        border: none;
+    }
+    /* ⚠ warning – orange */
+    #speechAPIStatus.warn-text {
+        background: rgba(251, 140, 0, 0.1);
+        color: #b45309;
+        border: 1px solid rgba(251, 140, 0, 0.3);
+        font-weight: 700;
+    }
+
+    /* "Not supported" notice */
+    .ltp-unsupported {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.75rem 1.1rem;
+        background: rgba(251, 140, 0, 0.08);
+        border: 1.5px solid rgba(251, 140, 0, 0.3);
+        border-radius: var(--r-sm);
+        font-size: 0.88rem;
+        color: #7a4400;
+        margin-top: 1.25rem;
+    }
+    .ltp-unsupported i {
+        color: var(--warning);
+        flex-shrink: 0;
+    }
+</style>
+
 <div class="record-container">
-    <h1 class="page-title"><i class="fas fa-microphone"></i> Speech Recording Hub</h1>
-    
+    <h1 class="page-title">
+        <i class="fas fa-microphone"></i> Speech Recording Hub
+    </h1>
+
+    <!-- ── Selected lesson ───────────────────────────────────────────── -->
     {% if selected_lesson %}
     <div class="selected-lesson-card">
         <h2 class="selected-lesson-title">
-            <i class="fas fa-book-open"></i> Practicing: {{ selected_lesson.title }}
+            <i class="fas fa-book-open"></i> Practicing: {{
+            selected_lesson.title }}
         </h2>
         <div class="selected-lesson-content scroll-box">
             <p>{{ selected_lesson.content }}</p>
@@ -17,72 +373,252 @@
     </div>
     {% endif %}
 
-    <div class="card" style="margin-bottom: 1.75rem;">
+    <!-- ── How it works ──────────────────────────────────────────────── -->
+    <div class="card" style="margin-bottom: 1.75rem">
         <div class="card-header">
             <div>
                 <div class="card-title">How this recording screen works</div>
-                <p style="margin: 0; font-size: 0.9rem; color: var(--text-3);">
-                    Use this page to record your speech so Lexi‑Stream can analyse your pronunciation and fluency.
+                <p style="margin: 0; font-size: 0.9rem; color: var(--text-3)">
+                    Use this page to record your speech so Lexi&#8209;Stream can
+                    analyse your pronunciation and fluency.
                 </p>
             </div>
         </div>
-        <ol style="margin: 0; padding-left: 1.25rem; color: var(--text-2); font-size: 0.9rem; line-height: 1.7;">
-            <li><strong>Allow microphone access</strong> when your browser asks &mdash; this is required for recording.</li>
-            <li><strong>Click “Start Recording”</strong> and begin speaking (ideally the text shown above or another practice sentence).</li>
-            <li><strong>Watch the timer</strong> so you have a sense of how long you’ve been speaking.</li>
-            <li><strong>Click “Stop Recording”</strong> when you are finished; a playback player will appear so you can listen back.</li>
-            <li><strong>Save the recording</strong> when prompted so it can be analysed and appear in your progress and reviews.</li>
+        <ol
+            style="
+                margin: 0;
+                padding-left: 1.25rem;
+                color: var(--text-2);
+                font-size: 0.9rem;
+                line-height: 1.85;
+            "
+        >
+            <li>
+                <strong>Allow microphone access</strong> when your browser asks
+                &mdash; this is required for recording.
+            </li>
+            <li>
+                <strong>Click &ldquo;Start Recording&rdquo;</strong> and begin
+                speaking (ideally the lesson text shown above or another
+                practice sentence).
+            </li>
+            <li>
+                <strong>Watch the live transcription panel</strong> below the
+                controls &mdash; each word you say appears in real time so you
+                can confirm Lexi&#8209;Stream is hearing you correctly.
+                <em>Finalised words</em> are shown in solid text; the
+                <strong style="color: var(--green-base)">current word</strong>
+                being recognised is highlighted and underlined.
+            </li>
+            <li>
+                <strong>Watch the timer and progress bar</strong> &mdash;
+                recordings are limited to
+                <strong
+                    >{{ limit_min }} minute{% if limit_min != 1 %}s{% endif %}
+                    ({{ limit_str }})</strong
+                >
+                and will <em>stop automatically</em> when that limit is reached.
+                The bar turns
+                <span style="color: var(--warning); font-weight: 700"
+                    >orange</span
+                >
+                at 70&nbsp;% and
+                <span style="color: var(--danger); font-weight: 700">red</span>
+                at 90&nbsp;% as an early warning.
+            </li>
+            <li>
+                <strong>Click &ldquo;Stop Recording&rdquo;</strong> at any time
+                before the limit; a playback player will appear so you can
+                listen back.
+            </li>
+            <li>
+                <strong>Save the recording</strong> when prompted so it can be
+                analysed and appear in your progress and reviews.
+            </li>
         </ol>
     </div>
-    
+
+    <!-- ── Main record card ──────────────────────────────────────────── -->
     <div class="record-card">
+        <!-- Limit notice banner (inside the card) -->
+        <div class="rec-limit-notice">
+            <i class="fas fa-stopwatch"></i>
+            <span>
+                Maximum recording length:&nbsp;
+                <strong
+                    >{{ limit_min }} minute{% if limit_min != 1 %}s{% endif
+                    %}</strong
+                >
+                <span class="rec-limit-badge">
+                    <i class="fas fa-clock"></i>&nbsp;{{ limit_str }}
+                </span>
+                &nbsp;&mdash;&nbsp;Recording stops automatically when the limit
+                is reached.
+            </span>
+        </div>
+
         <div class="recorder-section">
+            <!-- Start / Stop buttons -->
             <div class="recorder-controls">
                 <button id="startRecord" class="btn btn-primary btn-large">
                     <i class="fas fa-microphone"></i> Start Recording
                 </button>
-                <button id="stopRecord" class="btn btn-danger btn-large" disabled>
+                <button
+                    id="stopRecord"
+                    class="btn btn-danger btn-large"
+                    disabled
+                >
                     <i class="fas fa-stop"></i> Stop Recording
                 </button>
             </div>
-            
+
+            <!-- Status pill + rich timer block -->
             <div class="recorder-status">
                 <div id="recordingStatus" class="status-indicator">
                     <i class="fas fa-circle"></i> Ready to record
                 </div>
-                <div style="display: flex; flex-direction: column; align-items: center; gap: 0.35rem;">
-                    <div id="timer" class="timer">00:00</div>
-                    <div style="font-size: 0.9rem; color: var(--text-3);">
-                        Score: <strong>?</strong>/5 &mdash; shown after analysis
+
+                <div class="timer-block">
+                    <!-- elapsed / max display -->
+                    <div class="timer-row">
+                        <span id="timer" class="timer">00:00</span>
+                        <span class="timer-sep">/</span>
+                        <span class="timer-max">{{ limit_str }}</span>
+                    </div>
+
+                    <!-- progress bar -->
+                    <div class="rec-progress-track">
+                        <div
+                            id="recProgressFill"
+                            class="rec-progress-fill"
+                        ></div>
+                    </div>
+
+                    <!-- sub-text: score hint (left) · time remaining (right) -->
+                    <div class="timer-subtext">
+                        <span
+                            >Score: <strong>?</strong>&thinsp;/&thinsp;5 &mdash;
+                            shown after analysis</span
+                        >
+                        <span id="timeLeftLabel"
+                            >{{ limit_str }} remaining</span
+                        >
                     </div>
                 </div>
+                <!-- /.timer-block -->
             </div>
+            <!-- /.recorder-status -->
 
-            <audio id="audioPlayback" controls style="display: none; width: 100%; margin-top: 20px;"></audio>
+            <!-- ══ LIVE TRANSCRIPTION PANEL ══════════════════════════════ -->
+            <div
+                id="liveTranscriptPanel"
+                class="live-transcript-panel"
+                style="display: none"
+            >
+                <div class="live-transcript-header">
+                    <i class="fas fa-closed-captioning"></i>
+                    <span class="ltp-title">Live Transcription</span>
+                    <span
+                        id="liveTranscriptDot"
+                        class="live-transcript-dot"
+                    ></span>
+                </div>
+                <div id="liveTranscriptBox" class="live-transcript-box">
+                    <span
+                        id="transcriptPlaceholder"
+                        class="live-transcript-placeholder"
+                    >
+                        Start speaking &mdash; words will appear here in real
+                        time&hellip;
+                    </span>
+                    <span id="finalTranscript" class="transcript-final"></span
+                    ><!--
+                 --><span id="interimTranscript"></span
+                    ><!--
+                 --><span id="transcriptCursor" class="transcript-cursor hidden"
+                        >|</span
+                    >
+                </div>
+                <div class="live-transcript-footer">
+                    <span id="wordCountLabel">
+                        <i class="fas fa-font"></i>&nbsp;0 words
+                    </span>
+                    <span id="speechAPIStatus"></span>
+                </div>
+            </div>
+            <!-- /.live-transcript-panel -->
+
+            <audio
+                id="audioPlayback"
+                controls
+                style="display: none; width: 100%; margin-top: 1.25rem"
+            ></audio>
         </div>
+        <!-- /.recorder-section -->
 
-        <form id="recordForm" method="POST" action="{{ url_for('record') }}" enctype="multipart/form-data" style="display: none;">
-            <input type="file" id="audioFile" name="audio" accept="audio/*" required>
-            <input type="hidden" id="durationInput" name="duration">
+        <!-- Upload form — shown after recording stops -->
+        <form
+            id="recordForm"
+            method="POST"
+            action="{{ url_for('record') }}"
+            enctype="multipart/form-data"
+            style="display: none; margin-top: 1rem"
+        >
+            <input
+                type="file"
+                id="audioFile"
+                name="audio"
+                accept="audio/*"
+                required
+            />
+            <input type="hidden" id="durationInput" name="duration" />
             {% if selected_lesson %}
-            <input type="hidden" name="lesson_id" value="{{ selected_lesson.id }}">
+            <input
+                type="hidden"
+                name="lesson_id"
+                value="{{ selected_lesson.id }}"
+            />
             {% endif %}
-            <button type="submit" class="btn btn-primary">Save Recording</button>
+            <button type="submit" class="btn btn-primary" style="width: 100%">
+                <i class="fas fa-save"></i> Save Recording
+            </button>
         </form>
     </div>
+    <!-- /.record-card -->
 
+    <!-- ── Tips ──────────────────────────────────────────────────────── -->
     <div class="tips-section">
         <h3><i class="fas fa-lightbulb"></i> Recording Tips</h3>
         <ul>
-            <li>Find a quiet environment to minimize background noise</li>
+            <li>Find a quiet environment to minimise background noise</li>
             <li>Speak clearly and at a comfortable pace</li>
-            <li>Hold the microphone at a consistent distance</li>
-            <li>Practice reading from the lesson materials for best results</li>
+            <li>
+                Hold the microphone at a consistent distance from your mouth
+            </li>
+            <li>
+                Keep your recording within the
+                <strong>{{ limit_min }}-minute ({{ limit_str }}) limit</strong>
+                &mdash; the progress bar and timer colour-code your remaining
+                time
+            </li>
+            <li>
+                Watch the <strong>Live Transcription</strong> panel as you speak
+                &mdash; if a word appears incorrectly, try pronouncing it more
+                clearly or slowly
+            </li>
+            <li>
+                Practice reading from the lesson materials for the best analysis
+                results
+            </li>
         </ul>
     </div>
 </div>
+<!-- /.record-container -->
 
+<!-- Pass the server-enforced limit to recorder.js -->
+<script>
+    var RECORD_MAX_SECONDS = {{ max_seconds }};
+</script>
 <script src="{{ url_for('static', filename='js/recorder.js') }}"></script>
+
 {% endblock %}
-
-

@@ -1,5 +1,7 @@
 import json
 import os
+import random
+import string
 from datetime import datetime, timedelta
 from functools import wraps
 
@@ -23,6 +25,7 @@ from flask_login import (
     login_user,
     logout_user,
 )
+from flask_mail import Mail, Message
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import inspect, text
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -37,10 +40,20 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = SQLALCHEMY_TRACK_MODIFICATIONS
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 app.config["MAX_CONTENT_LENGTH"] = MAX_CONTENT_LENGTH
 
+# Flask-Mail configuration (for OTP verification emails)
+app.config["MAIL_SERVER"] = MAIL_SERVER
+app.config["MAIL_PORT"] = MAIL_PORT
+app.config["MAIL_USE_TLS"] = MAIL_USE_TLS
+app.config["MAIL_USE_SSL"] = MAIL_USE_SSL
+app.config["MAIL_USERNAME"] = MAIL_USERNAME
+app.config["MAIL_PASSWORD"] = MAIL_PASSWORD
+app.config["MAIL_DEFAULT_SENDER"] = MAIL_DEFAULT_SENDER
+
 # <<< Add this line here to see which DB is active >>>
 print("ACTIVE DATABASE:", app.config["SQLALCHEMY_DATABASE_URI"])
 
 db = SQLAlchemy(app)
+mail = Mail(app)
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = "login"
@@ -59,6 +72,7 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, default=False, nullable=False)
+    is_verified = db.Column(db.Boolean, default=False, nullable=False)
     display_name = db.Column(db.String(120))
     bio = db.Column(db.Text)
     location = db.Column(db.String(120))
@@ -67,7 +81,59 @@ class User(UserMixin, db.Model):
     role = db.Column(
         db.String(20), default="user", nullable=False
     )  # user, teacher, admin
+    proficiency_level = db.Column(
+        db.String(20), default="Beginner", nullable=False
+    )  # Beginner, Intermediate, Advanced
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def get_stats(self):
+        """Calculate user progress statistics."""
+        active_recordings = [r for r in self.recordings if not r.is_deleted]
+        total_recordings = len(active_recordings)
+        
+        avg_wpm = 0
+        if total_recordings > 0:
+            avg_wpm = sum(r.words_per_minute for r in active_recordings) / total_recordings
+            
+        avg_score = 0
+        if total_recordings > 0:
+            scores = [r.score for r in active_recordings if r.score is not None]
+            if scores:
+                avg_score = sum(scores) / len(scores)
+                
+        total_minutes = sum(r.duration_seconds for r in active_recordings) / 60
+        
+        return {
+            "total_recordings": total_recordings,
+            "avg_wpm": round(avg_wpm, 1),
+            "avg_score": round(avg_score, 1),
+            "total_minutes": round(total_minutes, 1),
+            "proficiency": self.proficiency_level
+        }
+
+    def get_detailed_history(self, start_date=None, end_date=None):
+        """Get detailed progress history for charting and reporting."""
+        query = Recording.query.filter_by(user_id=self.id, is_deleted=False)
+        
+        if start_date:
+            query = query.filter(Recording.created_at >= start_date)
+        if end_date:
+            query = query.filter(Recording.created_at <= end_date)
+            
+        recordings = query.order_by(Recording.created_at.asc()).all()
+        
+        history = []
+        for rec in recordings:
+            history.append({
+                "id": rec.id,
+                "date": rec.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+                "short_date": rec.created_at.strftime("%Y-%m-%d"),
+                "wpm": round(rec.words_per_minute, 1),
+                "duration": round(rec.duration_seconds, 1),
+                "score": rec.score or 0,
+                "lesson_title": rec.lesson.title if rec.lesson else "General Practice"
+            })
+        return history
 
 
 class Recording(db.Model):
@@ -80,6 +146,8 @@ class Recording(db.Model):
     words_per_minute = db.Column(db.Float)
     duration_seconds = db.Column(db.Float)
     score = db.Column(db.Integer)  # Simple 1–5 score for this recording
+    pronunciation_data = db.Column(db.Text)  # JSON: structured pronunciation analytics
+    is_deleted = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     user = db.relationship("User", backref=db.backref("recordings", lazy=True))
     lesson = db.relationship("Lesson", backref=db.backref("recordings", lazy=True))
@@ -134,6 +202,22 @@ class Goal(db.Model):
     user = db.relationship("User", backref=db.backref("goals", lazy=True))
 
 
+class OTPVerification(db.Model):
+    """Stores one-time password codes for email verification and login 2FA."""
+
+    __tablename__ = "otp_verification"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    otp_code = db.Column(db.String(6), nullable=False)
+    # 'registration' → verify new account  |  'login' → 2FA on sign-in
+    purpose = db.Column(db.String(20), nullable=False, default="registration")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    is_used = db.Column(db.Boolean, default=False, nullable=False)
+    attempts = db.Column(db.Integer, default=0, nullable=False)
+    user = db.relationship("User", backref=db.backref("otp_records", lazy=True))
+
+
 @login_manager.user_loader
 def load_user(user_id):
     return User.query.get(int(user_id))
@@ -145,7 +229,23 @@ def allowed_file(filename):
 
 # Speech-to-Text using Google API (simplified for free tier)
 def transcribe_audio(file_path):
-    """Transcribe audio file using Google Speech API"""
+    """
+    Transcribe audio using Google Speech API with optimised preprocessing.
+
+    Key improvements over the naive approach
+    ─────────────────────────────────────────
+    • Convert to 16 kHz mono 16-bit PCM before sending.
+      Google's (and most) ASR models are trained on 16 kHz mono audio.
+      Sending 48 kHz stereo WebM/Opus causes the model to work harder and
+      makes quiet word-endings (e.g. the "-ed" in "reached") get lost.
+    • Normalize volume so soft speakers are not disadvantaged.
+    • Dynamic energy threshold + low base threshold so short, quiet
+      phonemes at the end of words (past-tense "-ed", "-s" plurals) are
+      not silently discarded before the API even sees them.
+    • show_all=True returns every hypothesis with confidence scores.
+      We pick the top-ranked alternative explicitly, which lets us add
+      future post-processing (e.g. context re-ranking) in one place.
+    """
     try:
         import os
         import tempfile
@@ -153,35 +253,76 @@ def transcribe_audio(file_path):
         import speech_recognition as sr
         from pydub import AudioSegment
 
-        # Convert audio to WAV if needed
+        # ── 1. Load audio (handles WebM, Opus, MP4, WAV, …) ──────────────
         audio = AudioSegment.from_file(file_path)
 
-        # Export to WAV format for speech recognition
+        # ── 2. Preprocess for maximum recognition accuracy ────────────────
+        # Mono  – removes stereo phase-cancellation artefacts
+        audio = audio.set_channels(1)
+        # 16 kHz – the sample-rate ASR models are trained on
+        audio = audio.set_frame_rate(16000)
+        # 16-bit PCM – uncompressed, lossless format the STT API expects
+        audio = audio.set_sample_width(2)
+        # Normalize peak volume to –0.1 dBFS so quiet speech is boosted
+        audio = audio.normalize()
+
         with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp_file:
             audio.export(tmp_file.name, format="wav")
             temp_wav_path = tmp_file.name
 
         try:
             r = sr.Recognizer()
+
+            # Dynamic threshold adapts to the speaker's microphone level.
+            # The low base value (300) ensures quiet word-endings are kept.
+            r.dynamic_energy_threshold = True
+            r.energy_threshold = 300
+
             with sr.AudioFile(temp_wav_path) as source:
-                # Adjust for ambient noise
                 audio_data = r.record(source)
 
-            # Using Google Web Speech API (free, no key needed)
             try:
-                transcript = r.recognize_google(audio_data)
-                os.unlink(temp_wav_path)  # Clean up temp file
+                # show_all=True returns a dict with an "alternative" list
+                # sorted by confidence (most confident first).
+                result = r.recognize_google(audio_data, language="en-US", show_all=True)
+                os.unlink(temp_wav_path)
+
+                if not result:
+                    return (
+                        None,
+                        "Could not understand audio. Please speak more clearly.",
+                    )
+
+                alternatives = result.get("alternative", [])
+                if not alternatives:
+                    return (
+                        None,
+                        "Could not understand audio. Please speak more clearly.",
+                    )
+
+                # Pick the hypothesis with the highest confidence score.
+                # The list is already ranked, so index 0 is the best.
+                transcript = alternatives[0].get("transcript", "").strip()
+                if not transcript:
+                    return (
+                        None,
+                        "Could not understand audio. Please speak more clearly.",
+                    )
+
                 return transcript, None
+
             except sr.UnknownValueError:
                 os.unlink(temp_wav_path)
                 return None, "Could not understand audio. Please speak more clearly."
             except sr.RequestError as e:
                 os.unlink(temp_wav_path)
                 return None, f"Error with speech recognition service: {e}"
+
         except Exception as e:
             if os.path.exists(temp_wav_path):
                 os.unlink(temp_wav_path)
             return None, f"Error processing audio: {str(e)}"
+
     except Exception as e:
         return None, f"Error: {str(e)}"
 
@@ -228,7 +369,7 @@ import cohere
 client = cohere.ClientV2(api_key=COHERE_API_KEY)
 
 
-def get_ai_feedback(transcript: str) -> str:
+def get_ai_feedback(transcript: str, lesson_content: str | None = None) -> str:
     if not transcript or not transcript.strip():
         return "Your recording is noted! Try to maintain clarity and consistent pace."
 
@@ -243,8 +384,14 @@ def get_ai_feedback(transcript: str) -> str:
         transcript_for_ai = (
             "This is a language learning exercise. "
             "The user read the following transcript aloud (some words may be repeated intentionally for practice):\n\n"
-            f"{transcript}"
+            f'"{transcript}"'
         )
+
+        if lesson_content and lesson_content.strip():
+            transcript_for_ai += (
+                f'\n\nREFERENCE LESSON TEXT: "{lesson_content}"\n'
+                "The user was supposed to read the text above."
+            )
 
         response = client.chat(
             model="command-r-plus-08-2024",
@@ -255,7 +402,10 @@ def get_ai_feedback(transcript: str) -> str:
                         "You are a friendly language coach. ALWAYS provide feedback, "
                         "even if the transcript is short, repeated, or unclear. "
                         "Give 2-3 short, constructive sentences focusing on clarity, pace, "
-                        "pronunciation, and effort."
+                        "pronunciation, and effort. "
+                        "CRITICAL: If a REFERENCE LESSON TEXT is provided, check if the transcript matches it. "
+                        "If the user said something completely different or missed the lesson text, "
+                        "point it out firmly but politely and tell them they were not speaking what was on the lesson."
                     ),
                 },
                 {"role": "user", "content": transcript_for_ai},
@@ -290,6 +440,124 @@ def get_ai_feedback(transcript: str) -> str:
             "Good attempt! Focus on clear pronunciation and maintain a steady pace. "
             "Keep practicing to improve fluency."
         )
+
+
+def get_pronunciation_analysis(
+    transcript: str, lesson_content: str | None = None
+) -> dict | None:
+    """
+    Ask Cohere to produce structured pronunciation analytics.
+
+    Returns a dict with keys:
+        pronunciation_score  – int 0-100
+        pos_breakdown        – list of {pos, accuracy, weak_examples}
+        weak_words           – list of {word, phonetic, likely_error, phoneme_category}
+        phonetic_patterns    – list of {pattern, description, severity, example_words}
+    Returns None on failure or if the transcript is too short.
+    """
+    if not transcript or len(transcript.strip().split()) < 3:
+        return None
+    if not COHERE_API_KEY:
+        return None
+
+    try:
+        import json as _json
+
+        client_pron = cohere.ClientV2(api_key=COHERE_API_KEY)
+
+        reference_block = ""
+        if lesson_content and lesson_content.strip():
+            reference_block = (
+                "\n\nREFERENCE TEXT (what the learner was meant to say):\n"
+                f'"{lesson_content.strip()[:600]}"\n'
+                "Use this to identify specific mismatched or omitted words."
+            )
+
+        system_prompt = (
+            "You are an expert English phonetics coach and linguist. "
+            "Analyse the pronunciation quality of an English language learner "
+            "based on their speech-to-text transcript. "
+            "Respond with ONLY a valid JSON object — no markdown fences, no extra text."
+        )
+
+        user_prompt = (
+            "Analyse this learner's spoken English and return a JSON pronunciation report.\n\n"
+            f'TRANSCRIPT (what speech-to-text heard):\n"{transcript.strip()[:800]}"\n'
+            f"{reference_block}\n\n"
+            "Return ONLY this JSON structure (fill every field with realistic values):\n"
+            "{\n"
+            '  "pronunciation_score": <integer 0-100>,\n'
+            '  "pos_breakdown": [\n'
+            '    {"pos": "Nouns",        "accuracy": <0-100>, "weak_examples": [<up to 3 words>]},\n'
+            '    {"pos": "Verbs",        "accuracy": <0-100>, "weak_examples": [<up to 3 words>]},\n'
+            '    {"pos": "Adjectives",   "accuracy": <0-100>, "weak_examples": [<up to 2 words>]},\n'
+            '    {"pos": "Adverbs",      "accuracy": <0-100>, "weak_examples": [<up to 2 words>]},\n'
+            '    {"pos": "Pronouns",     "accuracy": <0-100>, "weak_examples": [<up to 2 words>]},\n'
+            '    {"pos": "Prepositions", "accuracy": <0-100>, "weak_examples": [<up to 2 words>]}\n'
+            "  ],\n"
+            '  "weak_words": [\n'
+            "    {\n"
+            '      "word": "<word from transcript>",\n'
+            '      "phonetic": "<IPA or simplified respelling>",\n'
+            '      "likely_error": "<e.g. th-to-d substitution — max 12 words>",\n'
+            '      "phoneme_category": "<one of: th_blend | consonant_cluster | vowel_sound | silent_letter | word_stress | final_consonant | r_sound | l_sound | sh_sound | vowel_reduction | other>"\n'
+            "    }\n"
+            "  ],\n"
+            '  "phonetic_patterns": [\n'
+            "    {\n"
+            '      "pattern": "<short name e.g. th- blend, short vowels, word stress>",\n'
+            '      "description": "<one clear sentence about this weakness>",\n'
+            '      "severity": "<low|medium|high>",\n'
+            '      "example_words": [<up to 3 words from the transcript>]\n'
+            "    }\n"
+            "  ]\n"
+            "}\n\n"
+            "Rules:\n"
+            "- Include 1-4 weak_words items and 1-3 phonetic_patterns items.\n"
+            "- If transcript looks fluent and clear, give score 80-95 with fewer weak items.\n"
+            "- For pos_breakdown, base accuracy on how clearly each word class is typically enunciated.\n"
+            "- If transcript is very short (< 5 words), set pronunciation_score to 50 and use minimal arrays."
+        )
+
+        response = client_pron.chat(
+            model="command-r-plus-08-2024",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            max_tokens=1000,
+        )
+
+        msg = getattr(response, "message", None)
+        if not msg:
+            return None
+        content = getattr(msg, "content", None)
+        if isinstance(content, list):
+            texts = [
+                getattr(p, "text", "") for p in content if getattr(p, "text", None)
+            ]
+            raw = " ".join(texts).strip()
+        elif hasattr(content, "text"):
+            raw = content.text.strip()
+        else:
+            raw = str(content).strip()
+
+        # Strip markdown code fences if Cohere wraps the JSON anyway
+        if raw.startswith("```"):
+            parts = raw.split("```")
+            raw = parts[1] if len(parts) > 1 else raw
+            if raw.startswith("json"):
+                raw = raw[4:]
+        raw = raw.strip()
+
+        data = _json.loads(raw)
+        if "pronunciation_score" not in data:
+            return None
+        return data
+
+    except Exception as exc:
+        print(f"[LexiStream] Pronunciation analysis error: {exc}")
+        return None
 
 
 def ensure_schema_upgrades():
@@ -331,6 +599,16 @@ def ensure_schema_upgrades():
                 alter_statements.append(
                     "ALTER TABLE user ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user'"
                 )
+            if "is_verified" not in cols:
+                # DEFAULT 1 so every pre-existing account (including admin)
+                # is treated as already verified and not locked out.
+                alter_statements.append(
+                    "ALTER TABLE user ADD COLUMN is_verified TINYINT(1) NOT NULL DEFAULT 1"
+                )
+            if "proficiency_level" not in cols:
+                alter_statements.append(
+                    "ALTER TABLE user ADD COLUMN proficiency_level VARCHAR(20) NOT NULL DEFAULT 'Beginner'"
+                )
 
             if alter_statements:
                 with db.engine.begin() as conn:
@@ -352,6 +630,14 @@ def ensure_schema_upgrades():
             if "lesson_id" not in rec_cols:
                 alter_statements.append(
                     "ALTER TABLE recording ADD COLUMN lesson_id INTEGER"
+                )
+            if "pronunciation_data" not in rec_cols:
+                alter_statements.append(
+                    "ALTER TABLE recording ADD COLUMN pronunciation_data TEXT"
+                )
+            if "is_deleted" not in rec_cols:
+                alter_statements.append(
+                    "ALTER TABLE recording ADD COLUMN is_deleted TINYINT(1) NOT NULL DEFAULT 0"
                 )
             if alter_statements:
                 with db.engine.begin() as conn:
@@ -390,6 +676,7 @@ def init_database():
             password_hash=generate_password_hash("admin123"),
             is_admin=True,
             role="admin",
+            is_verified=True,
         )
         db.session.add(admin)
         db.session.commit()
@@ -558,6 +845,118 @@ def init_database():
         print("Sample lessons created!")
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Recording limits
+# ─────────────────────────────────────────────────────────────────────────────
+
+MAX_RECORDING_SECONDS = 120  # 2 minutes — hard cap per recording
+
+# ─────────────────────────────────────────────────────────────────────────────
+# OTP helpers
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def generate_otp():
+    """Return a random 6-digit numeric string."""
+    return "".join(random.choices(string.digits, k=6))
+
+
+def _mask_email(email: str) -> str:
+    """Return e.g. 'jo***@gmail.com' so we don't expose the full address."""
+    local, domain = email.split("@", 1)
+    visible = min(2, len(local))
+    return local[:visible] + "*" * max(1, len(local) - visible) + "@" + domain
+
+
+def send_otp_email(
+    user_email: str, user_name: str, otp_code: str, purpose: str
+) -> bool:
+    """
+    Send an OTP e-mail.  Returns True on success.
+
+    If MAIL_USERNAME is not configured (dev / local testing) the code is
+    printed to the console instead so the flow still works without SMTP.
+    """
+    if not app.config.get("MAIL_USERNAME"):
+        # ── Dev / no-SMTP fallback ────────────────────────────────────────
+        print("\n" + "=" * 55)
+        print(f"  [DEV] OTP for {user_email}  ({purpose}):  {otp_code}")
+        print("=" * 55 + "\n")
+        return True
+
+    try:
+        label = "Login Verification" if purpose == "login" else "Email Verification"
+        action = (
+            "complete your sign-in"
+            if purpose == "login"
+            else "verify your e-mail and activate your account"
+        )
+
+        html_body = f"""
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
+          <div style="text-align:center;margin-bottom:24px;">
+            <h1 style="color:#2d6a4f;font-size:26px;margin:0;">&#127891; Lexi-Stream</h1>
+            <p style="color:#888;font-size:13px;margin:4px 0 0;">English Language Learning Platform</p>
+          </div>
+          <div style="background:#f4f7f4;border-radius:12px;padding:32px;text-align:center;">
+            <h2 style="color:#1b4332;margin-top:0;">{label}</h2>
+            <p style="color:#444;font-size:15px;">Hello <strong>{user_name}</strong>,</p>
+            <p style="color:#444;font-size:15px;">Use the code below to {action}:</p>
+            <div style="display:inline-block;background:#2d6a4f;color:#fff;
+                        font-size:38px;font-weight:700;letter-spacing:14px;
+                        padding:18px 36px;border-radius:10px;margin:20px 0;">
+              {otp_code}
+            </div>
+            <p style="color:#888;font-size:13px;margin-top:8px;">
+              &#9203; This code expires in <strong>10 minutes</strong>.
+            </p>
+            <p style="color:#bbb;font-size:12px;">
+              If you did not request this, please ignore this e-mail.
+            </p>
+          </div>
+          <p style="color:#ccc;font-size:11px;text-align:center;margin-top:20px;">
+            &copy; Lexi-Stream &mdash; All rights reserved.
+          </p>
+        </div>
+        """
+
+        msg = Message(
+            subject=f"[Lexi-Stream] Your {label} Code",
+            recipients=[user_email],
+            html=html_body,
+        )
+        mail.send(msg)
+        return True
+    except Exception as exc:
+        print(f"[EMAIL ERROR] Could not send OTP to {user_email}: {exc}")
+        return False
+
+
+def _create_and_send_otp(user, purpose: str) -> bool:
+    """
+    Invalidate any active OTPs for this user+purpose, create a new one,
+    persist it, and e-mail (or console-print) the code.
+    Returns True if the e-mail was sent successfully.
+    """
+    # Invalidate old codes
+    OTPVerification.query.filter_by(
+        user_id=user.id, purpose=purpose, is_used=False
+    ).update({"is_used": True})
+    db.session.commit()
+
+    otp_code = generate_otp()
+    record = OTPVerification(
+        user_id=user.id,
+        otp_code=otp_code,
+        purpose=purpose,
+        expires_at=datetime.utcnow() + timedelta(minutes=10),
+    )
+    db.session.add(record)
+    db.session.commit()
+
+    return send_otp_email(user.email, user.username, otp_code, purpose)
+
+
 # Routes
 @app.route("/")
 def index():
@@ -572,6 +971,7 @@ def register():
         username = request.form.get("username", "").strip()
         email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
+        proficiency = request.form.get("proficiency", "Beginner")
 
         # Validation
         errors = []
@@ -612,7 +1012,9 @@ def register():
             email=email,
             password_hash=generate_password_hash(password),
             role="user",
+            proficiency_level=proficiency,
             is_admin=False,
+            is_verified=False,  # Must verify e-mail before first login
         )
         db.session.add(user)
         db.session.commit()
@@ -622,25 +1024,80 @@ def register():
         db.session.add(goal)
         db.session.commit()
 
-        flash("Registration successful! Please login.")
-        return redirect(url_for("login"))
+        # Generate OTP and send to user's e-mail
+        email_sent = _create_and_send_otp(user, "registration")
+
+        session["otp_user_id"] = user.id
+        session["otp_purpose"] = "registration"
+
+        if email_sent:
+            flash(
+                f"A 6-digit verification code has been sent to {_mask_email(email)}. "
+                "Please enter it below to activate your account."
+            )
+        else:
+            flash(
+                "Account created but we could not send the verification e-mail. "
+                "Please use the Resend button or contact support."
+            )
+        return redirect(url_for("verify_otp"))
 
     return render_template("register.html")
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == "POST":
-        username = request.form.get("username")
-        password = request.form.get("password")
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard"))
 
-        user = User.query.filter_by(username=username).first()
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+
+        user = User.query.filter_by(email=email).first()
 
         if user and check_password_hash(user.password_hash, password):
-            login_user(user)
-            return redirect(url_for("dashboard"))
+            # ── Bypass verification for admins ──────────────────────────
+            if user.role == "admin" or user.is_admin:
+                login_user(user)
+                flash(f"Welcome back, {user.username}!")
+                return redirect(url_for("dashboard"))
+
+            # ── Account not yet e-mail verified ──────────────────────────
+            if not user.is_verified:
+                email_sent = _create_and_send_otp(user, "registration")
+                session["otp_user_id"] = user.id
+                session["otp_purpose"] = "registration"
+                if email_sent:
+                    flash(
+                        "Your account is not yet verified. "
+                        f"A new code has been sent to {_mask_email(user.email)}."
+                    )
+                else:
+                    flash(
+                        "Your account is not yet verified and we could not send "
+                        "a code. Please use the Resend button."
+                    )
+                return redirect(url_for("verify_otp"))
+
+            # ── Correct password → send 2FA OTP ──────────────────────────
+            email_sent = _create_and_send_otp(user, "login")
+            session["otp_user_id"] = user.id
+            session["otp_purpose"] = "login"
+
+            if email_sent:
+                flash(
+                    f"A login verification code has been sent to "
+                    f"{_mask_email(user.email)}. Please enter it below."
+                )
+            else:
+                flash(
+                    "Could not send the login code. "
+                    "Please use the Resend button or check your e-mail settings."
+                )
+            return redirect(url_for("verify_otp"))
         else:
-            flash("Invalid username or password")
+            flash("Invalid username or password.")
 
     return render_template("login.html")
 
@@ -650,6 +1107,125 @@ def login():
 def logout():
     logout_user()
     return redirect(url_for("index"))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# OTP verification routes
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+@app.route("/verify", methods=["GET", "POST"])
+def verify_otp():
+    """Handle OTP entry for both registration (email activation) and login (2FA)."""
+    user_id = session.get("otp_user_id")
+    purpose = session.get("otp_purpose", "registration")
+
+    # Guard: no pending verification in session
+    if not user_id:
+        flash("No pending verification found. Please register or log in again.")
+        return redirect(url_for("login"))
+
+    user = User.query.get(user_id)
+    if not user:
+        session.pop("otp_user_id", None)
+        session.pop("otp_purpose", None)
+        flash("User not found. Please try again.")
+        return redirect(url_for("register"))
+
+    if request.method == "POST":
+        entered = request.form.get("otp", "").strip().replace(" ", "")
+
+        # Fetch the most recent active OTP for this user+purpose
+        record = (
+            OTPVerification.query.filter_by(
+                user_id=user_id, purpose=purpose, is_used=False
+            )
+            .order_by(OTPVerification.created_at.desc())
+            .first()
+        )
+
+        if not record:
+            flash("No active verification code found. Please request a new one.")
+            return redirect(url_for("verify_otp"))
+
+        # Expired?
+        if datetime.utcnow() > record.expires_at:
+            record.is_used = True
+            db.session.commit()
+            flash("Your code has expired. Please request a new one.")
+            return redirect(url_for("verify_otp"))
+
+        # Too many wrong attempts?
+        if record.attempts >= 3:
+            record.is_used = True
+            db.session.commit()
+            flash("Too many incorrect attempts. Please request a new code.")
+            return redirect(url_for("verify_otp"))
+
+        # Wrong code?
+        if entered != record.otp_code:
+            record.attempts += 1
+            db.session.commit()
+            remaining = 3 - record.attempts
+            flash(f"Incorrect code. {remaining} attempt(s) remaining.")
+            return redirect(url_for("verify_otp"))
+
+        # ── Code is correct ──────────────────────────────────────────────
+        record.is_used = True
+        db.session.commit()
+
+        # Clear OTP session keys
+        session.pop("otp_user_id", None)
+        session.pop("otp_purpose", None)
+
+        if purpose == "registration":
+            user.is_verified = True
+            db.session.commit()
+            flash("Email verified! Your account is now active. Please log in.")
+            return redirect(url_for("login"))
+
+        if purpose == "login":
+            login_user(user)
+            flash(f"Welcome back, {user.username}!")
+            return redirect(url_for("dashboard"))
+
+        # Fallback (should not happen)
+        flash("Verification complete.")
+        return redirect(url_for("index"))
+
+    # GET – render the verification page
+    masked = _mask_email(user.email)
+    return render_template(
+        "verify_otp.html",
+        masked_email=masked,
+        purpose=purpose,
+        user=user,
+    )
+
+
+@app.route("/resend-otp", methods=["POST"])
+def resend_otp():
+    """Re-generate and re-send an OTP for the user currently in the session."""
+    user_id = session.get("otp_user_id")
+    purpose = session.get("otp_purpose", "registration")
+
+    if not user_id:
+        flash("Session expired. Please register or log in again.")
+        return redirect(url_for("login"))
+
+    user = User.query.get(user_id)
+    if not user:
+        flash("User not found. Please try again.")
+        return redirect(url_for("register"))
+
+    email_sent = _create_and_send_otp(user, purpose)
+
+    if email_sent:
+        flash(f"A new code has been sent to {_mask_email(user.email)}.")
+    else:
+        flash("Could not send e-mail. Please check your SMTP settings.")
+
+    return redirect(url_for("verify_otp"))
 
 
 @app.route("/dashboard")
@@ -678,7 +1254,7 @@ def dashboard():
     # Calculate today's minutes
     today = datetime.utcnow().date()
     today_recordings = (
-        Recording.query.filter_by(user_id=current_user.id)
+        Recording.query.filter_by(user_id=current_user.id, is_deleted=False)
         .filter(db.func.date(Recording.created_at) == today)
         .all()
     )
@@ -715,6 +1291,24 @@ def record():
             file.save(filepath)
 
             duration = request.form.get("duration", 0, type=float)
+
+            # ── Server-side hard cap ──────────────────────────────────────
+            # Add a small buffer (+3 s) to absorb minor browser/network lag.
+            if duration > MAX_RECORDING_SECONDS + 3:
+                # Remove the already-saved file so we don't accumulate junk
+                try:
+                    os.remove(filepath)
+                except OSError:
+                    pass
+                mins = MAX_RECORDING_SECONDS // 60
+                secs = MAX_RECORDING_SECONDS % 60
+                flash(
+                    f"Recording rejected: it is longer than the "
+                    f"{mins}:{secs:02d} maximum allowed duration. "
+                    "Please record again and stay within the time limit."
+                )
+                return redirect(url_for("record"))
+
             lesson_id = request.form.get("lesson_id", type=int)
 
             transcript = None
@@ -764,7 +1358,10 @@ def record():
 
             # Fetch AI feedback from transcript and save
             if transcript and transcript.strip():
-                ai_feedback = get_ai_feedback(transcript)
+                lesson_content = (
+                    recording.lesson.content if recording.lesson else None
+                )
+                ai_feedback = get_ai_feedback(transcript, lesson_content)
                 if ai_feedback:
                     recording.ai_feedback = ai_feedback
                 else:
@@ -782,6 +1379,21 @@ def record():
                 )
                 db.session.commit()
 
+            # ── Pronunciation analytics ───────────────────────────────────
+            if transcript and transcript.strip():
+                try:
+                    lesson_content = (
+                        recording.lesson.content if recording.lesson else None
+                    )
+                    pron_data = get_pronunciation_analysis(transcript, lesson_content)
+                    if pron_data:
+                        recording.pronunciation_data = json.dumps(pron_data)
+                        db.session.commit()
+                except Exception as _pron_exc:
+                    print(
+                        f"[LexiStream] Could not save pronunciation data: {_pron_exc}"
+                    )
+
             flash("Recording saved successfully!")
             return redirect(url_for("recording_result", recording_id=recording.id))
 
@@ -792,14 +1404,60 @@ def record():
     if lesson_id:
         selected_lesson = Lesson.query.get(lesson_id)
 
-    return render_template("record.html", selected_lesson=selected_lesson)
+    return render_template(
+        "record.html",
+        selected_lesson=selected_lesson,
+        max_seconds=MAX_RECORDING_SECONDS,
+    )
+
+
+@app.route("/transcribe_chunk", methods=["POST"])
+@login_required
+def transcribe_chunk():
+    """
+    Real-time transcription endpoint for the live-transcription panel.
+
+    The browser POSTs a growing WebM blob (all audio chunks recorded so far)
+    every few seconds.  We transcribe it with the existing transcribe_audio()
+    helper and return the full transcript seen so far as JSON.
+    """
+    import tempfile
+
+    audio_file = request.files.get("audio")
+    if not audio_file:
+        return jsonify({"error": "No audio data received"}), 400
+
+    # Persist the blob to a temp file so pydub / speech_recognition can read it
+    try:
+        suffix = ".webm"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+            audio_file.save(tmp.name)
+            tmp_path = tmp.name
+    except Exception as exc:
+        return jsonify({"error": f"Could not save audio: {exc}"}), 500
+
+    try:
+        transcript, error = transcribe_audio(tmp_path)
+    except Exception as exc:
+        transcript, error = None, str(exc)
+    finally:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+
+    if error:
+        # Surface non-fatal errors so the JS can show a status hint
+        return jsonify({"transcript": "", "warning": error}), 200
+
+    return jsonify({"transcript": transcript or ""}), 200
 
 
 @app.route("/recordings")
 @login_required
 def recordings():
     recordings_list = (
-        Recording.query.filter_by(user_id=current_user.id)
+        Recording.query.filter_by(user_id=current_user.id, is_deleted=False)
         .order_by(Recording.created_at.desc())
         .all()
     )
@@ -814,7 +1472,19 @@ def recording_result(recording_id):
     if recording.user_id != current_user.id:
         flash("You can only view your own recordings.")
         return redirect(url_for("recordings"))
-    return render_template("recording_result.html", recording=recording)
+
+    pronunciation_data = None
+    if recording.pronunciation_data:
+        try:
+            pronunciation_data = json.loads(recording.pronunciation_data)
+        except Exception:
+            pronunciation_data = None
+
+    return render_template(
+        "recording_result.html",
+        recording=recording,
+        pronunciation_data=pronunciation_data,
+    )
 
 
 @app.route("/lessons")
@@ -852,7 +1522,10 @@ def progress():
 def reviews():
     # Get all public recordings (for now, all recordings)
     all_recordings = (
-        Recording.query.order_by(Recording.created_at.desc()).limit(50).all()
+        Recording.query.filter_by(is_deleted=False)
+        .order_by(Recording.created_at.desc())
+        .limit(50)
+        .all()
     )
     my_reviews = Review.query.filter_by(reviewer_id=current_user.id).all()
     return render_template(
@@ -936,14 +1609,14 @@ def grammar_checker():
                 f"Act as an expert English teacher. Check the following text for grammar, punctuation, and spelling errors. "
                 f"Provide the corrected version and then provide a rephrased version in a '{format_type}' tone/style. "
                 f"Formats available: standard, fluent, academic, formal, simple, shorten, expand.\n\n"
-                f"Input Text: \"{text_to_check}\"\n"
+                f'Input Text: "{text_to_check}"\n'
                 f"Selected Format: {format_type}\n\n"
                 "Respond strictly in the following JSON format:\n"
                 "{\n"
-                "  \"original\": \"original text\",\n"
-                "  \"corrected\": \"corrected version with fixed grammar/spelling\",\n"
-                "  \"rephrased\": \"rephrased version in the requested format\",\n"
-                "  \"explanation\": \"briefly explain what was corrected (max 2 sentences)\"\n"
+                '  "original": "original text",\n'
+                '  "corrected": "corrected version with fixed grammar/spelling",\n'
+                '  "rephrased": "rephrased version in the requested format",\n'
+                '  "explanation": "briefly explain what was corrected (max 2 sentences)"\n'
                 "}"
             )
 
@@ -1073,7 +1746,7 @@ def goals():
     # Calculate today's progress
     today = datetime.utcnow().date()
     today_recordings = (
-        Recording.query.filter_by(user_id=current_user.id)
+        Recording.query.filter_by(user_id=current_user.id, is_deleted=False)
         .filter(db.func.date(Recording.created_at) == today)
         .all()
     )
@@ -1214,13 +1887,16 @@ def admin_required(f):
 @admin_required
 def admin_dashboard():
     total_users = User.query.count()
-    total_recordings = Recording.query.count()
+    total_recordings = Recording.query.filter_by(is_deleted=False).count()
     total_lessons = Lesson.query.count()
     total_reviews = Review.query.count()
 
     recent_users = User.query.order_by(User.created_at.desc()).limit(5).all()
     recent_recordings = (
-        Recording.query.order_by(Recording.created_at.desc()).limit(5).all()
+        Recording.query.filter_by(is_deleted=False)
+        .order_by(Recording.created_at.desc())
+        .limit(5)
+        .all()
     )
 
     return render_template(
@@ -1238,31 +1914,17 @@ def admin_dashboard():
 @login_required
 @admin_required
 def admin_lessons():
-    category = request.args.get("category", "all")
     difficulty = request.args.get("difficulty", "all")
 
     query = Lesson.query
-    if category != "all":
-        query = query.filter_by(category=category)
     if difficulty != "all":
         query = query.filter_by(difficulty=difficulty)
 
     lessons = query.order_by(Lesson.difficulty, Lesson.title).all()
 
-    # Distinct list of categories for filter dropdown
-    category_rows = (
-        db.session.query(Lesson.category)
-        .distinct()
-        .order_by(Lesson.category)
-        .all()
-    )
-    categories = [row[0] for row in category_rows]
-
     return render_template(
         "admin/lessons.html",
         lessons=lessons,
-        categories=categories,
-        current_category=category,
         current_difficulty=difficulty,
     )
 
@@ -1307,14 +1969,24 @@ def admin_edit_lesson(lesson_id):
     return render_template("admin/edit_lesson.html", lesson=lesson)
 
 
-@app.route("/admin/lessons/delete/<int:lesson_id>")
+@app.route("/admin/lessons/delete/<int:lesson_id>", methods=["GET", "POST"])
 @login_required
 @admin_required
 def admin_delete_lesson(lesson_id):
-    lesson = Lesson.query.get_or_404(lesson_id)
-    db.session.delete(lesson)
-    db.session.commit()
-    flash("Lesson deleted successfully!")
+    try:
+        lesson = Lesson.query.get_or_404(lesson_id)
+
+        # Unlink recordings from this lesson before deleting it
+        Recording.query.filter_by(lesson_id=lesson_id).update({"lesson_id": None})
+
+        db.session.delete(lesson)
+        db.session.commit()
+        flash("Lesson deleted successfully!")
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error deleting lesson: {e}")
+        flash(f"Error deleting lesson: {str(e)}")
+
     return redirect(url_for("admin_lessons"))
 
 
@@ -1323,8 +1995,82 @@ def admin_delete_lesson(lesson_id):
 @admin_required
 def admin_users():
     users = User.query.order_by(User.created_at.desc()).all()
-    return render_template("admin/users.html", users=users)
+    # Pre-calculate stats for all users
+    user_data = []
+    for user in users:
+        stats = user.get_stats()
+        user_data.append({
+            "user": user,
+            "stats": stats
+        })
+    return render_template("admin/users.html", user_data=user_data)
 
+
+@app.route("/admin/users/progress")
+@login_required
+@admin_required
+def admin_user_progress():
+    users = User.query.order_by(User.created_at.desc()).all()
+    user_stats = []
+    for user in users:
+        stats = user.get_stats()
+        # Get latest recording date
+        latest_rec = Recording.query.filter_by(user_id=user.id, is_deleted=False).order_by(Recording.created_at.desc()).first()
+        stats['last_active'] = latest_rec.created_at if latest_rec else None
+        stats['username'] = user.username
+        stats['user_id'] = user.id
+        user_stats.append(stats)
+    
+    # Sort by avg WPM descending to show top performers first
+    user_stats.sort(key=lambda x: x['avg_wpm'], reverse=True)
+    
+    return render_template("admin/user_progress.html", user_stats=user_stats)
+
+@app.route("/admin/users/details/<int:user_id>")
+@login_required
+@admin_required
+def admin_user_details(user_id):
+    """View detailed statistics, charts and history for a single user."""
+    user = User.query.get_or_404(user_id)
+    stats = user.get_stats()
+    history = user.get_detailed_history()
+    
+    # Chart data
+    chart_data = {
+        "dates": [h["short_date"] for h in history],
+        "wpm": [h["wpm"] for h in history],
+        "durations": [h["duration"] for h in history],
+        "scores": [h["score"] for h in history]
+    }
+    
+    return render_template("admin/user_details.html", user=user, stats=stats, history=history[::-1], chart_data=chart_data)
+
+@app.route("/admin/users/report/<int:user_id>")
+@login_required
+@admin_required
+def admin_user_report(user_id):
+    """Printable report for a single user."""
+    user = User.query.get_or_404(user_id)
+    start_date = request.args.get("start")
+    end_date = request.args.get("end")
+    
+    if start_date:
+        start_date = datetime.strptime(start_date, "%Y-%m-%d")
+    if end_date:
+        end_date = datetime.strptime(end_date, "%Y-%m-%d")
+        # Set to end of day
+        end_date = end_date.replace(hour=23, minute=59, second=59)
+    
+    stats = user.get_stats()
+    history = user.get_detailed_history(start_date, end_date)
+    
+    return render_template("admin/user_report.html", 
+                         user=user, 
+                         stats=stats, 
+                         history=history[::-1], 
+                         start_date=start_date, 
+                         end_date=end_date or datetime.now(),
+                         now=datetime.now())
 
 @app.route("/admin/users/edit/<int:user_id>", methods=["GET", "POST"])
 @login_required
@@ -1372,6 +2118,8 @@ def admin_edit_user(user_id):
             role = "user"
         user.role = role
         user.is_admin = role == "admin"
+        if user.is_admin:
+            user.is_verified = True
 
         db.session.commit()
         flash("User updated successfully!")
@@ -1380,25 +2128,37 @@ def admin_edit_user(user_id):
     return render_template("admin/edit_user.html", user=user)
 
 
-@app.route("/admin/users/delete/<int:user_id>")
+@app.route("/admin/users/delete/<int:user_id>", methods=["GET", "POST"])
 @login_required
 @admin_required
 def admin_delete_user(user_id):
-    user = User.query.get_or_404(user_id)
-    if user.is_admin:
-        flash("Cannot delete admin user")
-        return redirect(url_for("admin_users"))
+    try:
+        user = User.query.get_or_404(user_id)
+        if user.is_admin or user.role == "admin":
+            flash("Cannot delete admin user")
+            return redirect(url_for("admin_users"))
 
-    # Delete user's data
-    Recording.query.filter_by(user_id=user_id).delete()
-    Progress.query.filter_by(user_id=user_id).delete()
-    Vocabulary.query.filter_by(user_id=user_id).delete()
-    Goal.query.filter_by(user_id=user_id).delete()
-    Review.query.filter_by(reviewer_id=user_id).delete()
+        # 1. First, delete all records that reference this user directly
+        Progress.query.filter_by(user_id=user_id).delete()
+        Vocabulary.query.filter_by(user_id=user_id).delete()
+        Goal.query.filter_by(user_id=user_id).delete()
+        Review.query.filter_by(reviewer_id=user_id).delete()
 
-    db.session.delete(user)
-    db.session.commit()
-    flash("User deleted successfully!")
+        # 2. Now handle recordings made by this user (Soft Delete Only)
+        user_recordings = Recording.query.filter_by(user_id=user_id).all()
+        for recording in user_recordings:
+            recording.is_deleted = True
+            # We keep the file and related Review/Progress records as per request
+
+        # 3. Finally delete user
+        db.session.delete(user)
+        db.session.commit()
+        flash("User deleted successfully! Recordings have been archived.")
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error deleting user: {e}")
+        flash(f"Error deleting user: {str(e)}")
+
     return redirect(url_for("admin_users"))
 
 
@@ -1406,64 +2166,67 @@ def admin_delete_user(user_id):
 @login_required
 @admin_required
 def admin_recordings():
-    recordings = Recording.query.order_by(Recording.created_at.desc()).all()
+    recordings = (
+        Recording.query.filter_by(is_deleted=False)
+        .order_by(Recording.created_at.desc())
+        .all()
+    )
     return render_template("admin/recordings.html", recordings=recordings)
 
 
-@app.route("/admin/recordings/delete/<int:recording_id>")
+@app.route("/admin/recordings/archived")
+@login_required
+@admin_required
+def admin_archived_recordings():
+    recordings = (
+        Recording.query.filter_by(is_deleted=True)
+        .order_by(Recording.created_at.desc())
+        .all()
+    )
+    return render_template(
+        "admin/recordings.html", recordings=recordings, is_archive=True
+    )
+
+
+@app.route("/admin/recordings/delete/<int:recording_id>", methods=["GET", "POST"])
 @login_required
 @admin_required
 def admin_delete_recording(recording_id):
-    recording = Recording.query.get_or_404(recording_id)
+    """Soft delete a recording (archive it)."""
+    try:
+        recording = Recording.query.get_or_404(recording_id)
+        recording.is_deleted = True
+        db.session.commit()
+        flash("Recording moved to archive successfully!")
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error in admin_delete_recording: {e}")
+        flash(f"Error archiving recording: {str(e)}")
 
-    # Delete file if exists
-    filepath = os.path.join(
-        app.config["UPLOAD_FOLDER"], "recordings", recording.filename
-    )
-    if os.path.exists(filepath):
-        os.remove(filepath)
-
-    # Delete reviews
-    Review.query.filter_by(recording_id=recording_id).delete()
-    Progress.query.filter_by(recording_id=recording_id).delete()
-
-    db.session.delete(recording)
-    db.session.commit()
-    flash("Recording deleted successfully!")
     return redirect(url_for("admin_recordings"))
 
 
-@app.route("/admin/cleanup", methods=["POST"])
+@app.route("/admin/recordings/restore/<int:recording_id>", methods=["GET", "POST"])
 @login_required
 @admin_required
-def admin_cleanup_recordings():
-    # Delete recordings older than 30 days
-    from datetime import datetime, timedelta
+def admin_restore_recording(recording_id):
+    """Restore a soft-deleted recording."""
+    try:
+        recording = Recording.query.get_or_404(recording_id)
+        recording.is_deleted = False
+        db.session.commit()
+        flash("Recording restored successfully!")
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error in admin_restore_recording: {e}")
+        flash(f"Error restoring recording: {str(e)}")
 
-    cutoff = datetime.utcnow() - timedelta(days=30)
-    old_recordings = Recording.query.filter(Recording.created_at < cutoff).all()
+    return redirect(url_for("admin_archived_recordings"))
 
-    count = 0
-    for recording in old_recordings:
-        # Delete file
-        filepath = os.path.join(
-            app.config["UPLOAD_FOLDER"], "recordings", recording.filename
-        )
-        if os.path.exists(filepath):
-            try:
-                os.remove(filepath)
-            except Exception as e:
-                print(f"Error deleting file {filepath}: {e}")
 
-        # Delete from DB
-        Review.query.filter_by(recording_id=recording.id).delete()
-        Progress.query.filter_by(recording_id=recording.id).delete()
-        db.session.delete(recording)
-        count += 1
-
-    db.session.commit()
-    flash(f"Cleanup completed: {count} recordings removed.")
-    return redirect(url_for("admin_dashboard"))
+# Removed cleanup recordings as per request to keep all user data.
+# @app.route("/admin/cleanup", methods=["POST"])
+# ... (removed)
 
 
 @app.route("/admin/export")
@@ -1472,15 +2235,18 @@ def admin_cleanup_recordings():
 def admin_export_data():
     import csv
     import io
+
     from flask import make_response
 
     si = io.StringIO()
     cw = csv.writer(si)
 
-    cw.writerow(["User ID", "Username", "Email", "Role", "Created At", "Recording Count"])
+    cw.writerow(
+        ["User ID", "Username", "Email", "Role", "Created At", "Recording Count (Active)"]
+    )
     users = User.query.all()
     for user in users:
-        recording_count = Recording.query.filter_by(user_id=user.id).count()
+        recording_count = Recording.query.filter_by(user_id=user.id, is_deleted=False).count()
         cw.writerow(
             [
                 user.id,
@@ -1511,7 +2277,7 @@ def admin_security_overview():
 
     for user in all_users:
         last_rec = (
-            Recording.query.filter_by(user_id=user.id)
+            Recording.query.filter_by(user_id=user.id, is_deleted=False)
             .order_by(Recording.created_at.desc())
             .first()
         )

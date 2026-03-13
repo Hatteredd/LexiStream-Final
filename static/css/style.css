@@ -120,10 +120,118 @@
     --radius-pill: var(--r-pill);
     --radius-btn: var(--r-md);
     --transition-speed: 0.28s;
+
+    /* ── Dark Mode Variables ───────────────────────────────────── */
+    --transition-theme: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+[data-theme="dark"] {
+    /* Surfaces: Deep & Distinct Hierarchy */
+    --bg: #060b08;         /* Midnight Forest */
+    --bg-alt: #0a110d;
+    --surface: #111d16;    /* Distinct surface elevation */
+    --surface-tint: #16251c;
+
+    /* Green Scale: High Contrast & Vibrancy */
+    --green-dark: #dcfce7;  /* High contrast light green */
+    --green-mid: #86efac;
+    --green-base: #22c55e;  /* Vibrant Emerald */
+    --green-hover: #4ade80;
+    --green-light: #4ade80;
+    --green-pale: #14532d;  /* Deep shadow green */
+    --green-mist: #064e3b;
+
+    /* Peach: Pops against dark */
+    --peach: #fbbf24;
+    --peach-hover: #fcd34d;
+    --peach-dark: #92400e;
+    --peach-pale: #451a03;
+
+    /* Text: Optimized for Readability */
+    --text-1: #ffffff;      /* Pure white primary */
+    --text-2: #e2e8f0;      /* Soft white secondary */
+    --text-3: #94a3b8;      /* Slate-green muted */
+    --text-4: #475569;
+
+    /* Enhanced Claymorphism in Dark Mode: More "Glassy" Highlights */
+    --clay-card: 
+        0 4px 0 rgba(0, 0, 0, 0.6), 
+        0 12px 30px rgba(0, 0, 0, 0.5),
+        inset 0 1px 1px rgba(255, 255, 255, 0.12);
+    
+    --clay-card-hover: 
+        0 8px 0 rgba(0, 0, 0, 0.7), 
+        0 20px 45px rgba(0, 0, 0, 0.6),
+        inset 0 1px 1px rgba(255, 255, 255, 0.18);
+
+    --clay-sm: 
+        0 2px 0 rgba(0, 0, 0, 0.5), 
+        0 6px 15px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+
+    --clay-navbar: 
+        0 4px 0 rgba(0, 0, 0, 0.8), 
+        0 8px 24px rgba(0, 0, 0, 0.6);
+
+    /* Buttons in Dark Mode: More defined */
+    --clay-btn-green:
+        0 4px 0 #14532d, 
+        0 8px 16px rgba(0, 0, 0, 0.4);
+
+    --clay-btn-peach:
+        0 4px 0 #78350f, 
+        0 8px 16px rgba(0, 0, 0, 0.4);
+}
+
+[data-theme="dark"] .footer {
+    background: #040806;
+    border-top: 1px solid rgba(34, 197, 94, 0.15);
+    color: var(--text-3);
+}
+
+[data-theme="dark"] .footer-name {
+    color: var(--text-1);
+}
+
+[data-theme="dark"] .footer-tagline {
+    color: var(--text-3);
+}
+
+[data-theme="dark"] .footer-links a {
+    color: var(--text-2);
+}
+
+[data-theme="dark"] .footer-links a:hover {
+    color: var(--green-base);
+}
+
+[data-theme="dark"] .footer-copy {
+    color: var(--text-4);
+}
+
+[data-theme="dark"] .footer-copy strong {
+    color: var(--text-2);
+}
+
+[data-theme="dark"] .footer-dot {
+    background: var(--text-4);
+}
+
+[data-theme="dark"] .table thead {
+    background: rgba(34, 197, 94, 0.05);
+}
+
+[data-theme="dark"] .table th {
+    border-bottom-color: rgba(34, 197, 94, 0.2);
+}
+
+[data-theme="dark"] .table td {
+    border-bottom-color: rgba(255, 255, 255, 0.05);
 }
 
 /* ── 3. BODY ──────────────────────────────────────────────────── */
 body {
+    transition: var(--transition-theme);
     font-family:
         "Inter",
         -apple-system,
@@ -132,14 +240,19 @@ body {
         sans-serif;
     background-color: var(--bg);
     background-image:
+        linear-gradient(
+            135deg,
+            var(--bg) 0%,
+            var(--bg-alt) 100%
+        ),
         radial-gradient(
             ellipse 60% 40% at 100% 0%,
-            rgba(82, 179, 105, 0.15) 0%,
+            rgba(34, 197, 94, 0.12) 0%,
             transparent 60%
         ),
         radial-gradient(
             ellipse 50% 30% at 0% 100%,
-            rgba(149, 213, 165, 0.1) 0%,
+            rgba(34, 197, 94, 0.08) 0%,
             transparent 50%
         );
     background-attachment: fixed;
@@ -149,6 +262,20 @@ body {
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+}
+
+[data-theme="dark"] body {
+    background-image:
+        linear-gradient(
+            135deg,
+            #060b08 0%,
+            #0a110d 100%
+        ),
+        radial-gradient(
+            ellipse 60% 40% at 100% 0%,
+            rgba(34, 197, 94, 0.08) 0%,
+            transparent 60%
+        );
 }
 
 /* ── Global Reveal Animation ── */
@@ -1604,13 +1731,19 @@ select:focus {
     align-items: center;
     gap: 0.4rem;
     background: var(--green-mist);
-    color: var(--green-dark);
-    font-weight: 700;
+    color: var(--green-base);
+    font-weight: 800;
     font-size: 0.88rem;
     padding: 0.32rem 0.9rem;
     border-radius: var(--r-pill);
     border: 1.5px solid var(--green-pale);
     box-shadow: 0 3px 0 rgba(27, 67, 50, 0.14);
+}
+
+[data-theme="dark"] .stat-badge {
+    background: var(--surface-tint);
+    color: var(--green-base);
+    border-color: var(--green-pale);
 }
 
 .recording-transcript {
@@ -1878,29 +2011,44 @@ select:focus {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.45rem 1.2rem;
+    padding: 0.5rem 1.4rem;
     border-radius: var(--r-pill);
-    font-size: 0.88rem;
-    font-weight: 700;
+    font-size: 0.9rem;
+    font-weight: 800;
     text-decoration: none;
-    color: var(--text-1);
+    color: var(--text-2);
     background: var(--surface);
     border: 2px solid var(--green-pale);
     box-shadow: var(--clay-sm);
     transition: var(--t);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
 }
 .filter-btn:hover {
     background: var(--green-mist);
-    border-color: var(--green-light);
+    border-color: var(--green-base);
     transform: translateY(-2px);
     color: var(--text-1);
 }
 .filter-btn.active {
-    background: var(--green-dark);
-    color: #fff;
-    border-color: var(--green-dark);
-    box-shadow: var(--clay-btn-dark);
-    transform: translateY(-2px);
+    background: var(--green-base);
+    color: #fff !important;
+    border-color: var(--green-base);
+    box-shadow: var(--clay-btn-green-hover);
+    transform: translateY(-3px) scale(1.05);
+}
+
+[data-theme="dark"] .filter-btn {
+    background: var(--surface-tint);
+    border-color: rgba(255, 255, 255, 0.1);
+    color: var(--text-2);
+}
+
+[data-theme="dark"] .filter-btn.active {
+    background: var(--green-base);
+    color: #ffffff !important;
+    border-color: var(--green-base);
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.4);
 }
 
 .lessons-grid {
@@ -1956,19 +2104,24 @@ select:focus {
 }
 .lesson-actions .btn-primary {
     background: var(--green-base) !important;
-    color: var(--text-1) !important;
+    color: #fff !important;
     box-shadow: var(--clay-btn-green) !important;
 }
+.lesson-actions .btn-primary:hover {
+    background: var(--green-hover) !important;
+    color: #fff !important;
+}
 .lesson-actions .btn-secondary {
-    background: transparent !important;
-    border: 2.5px solid var(--text-1) !important;
+    background: var(--peach) !important;
     color: var(--text-1) !important;
-    box-shadow: none !important;
+    box-shadow: var(--clay-btn-peach) !important;
+    border: none !important;
 }
 .lesson-actions .btn-secondary:hover {
-    background: var(--text-1) !important;
-    color: white !important;
+    background: var(--peach-hover) !important;
+    color: var(--text-1) !important;
     transform: translateY(-2px);
+    box-shadow: var(--clay-btn-peach-hover) !important;
 }
 
 /* Lesson modal */

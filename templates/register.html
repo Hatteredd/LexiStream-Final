@@ -22,10 +22,74 @@
                 <input type="password" id="password" name="password" required minlength="7">
                 <span class="form-hint">Must be at least 7 characters</span>
             </div>
+            <div class="form-group">
+                <label><i class="fas fa-graduation-cap"></i> Proficiency Level</label>
+                <div class="proficiency-selection">
+                    <label class="proficiency-option">
+                        <input type="radio" name="proficiency" value="Beginner" checked>
+                        <div class="proficiency-card">
+                            <span>Beginner</span>
+                        </div>
+                    </label>
+                    <label class="proficiency-option">
+                        <input type="radio" name="proficiency" value="Intermediate">
+                        <div class="proficiency-card">
+                            <span>Intermediate</span>
+                        </div>
+                    </label>
+                    <label class="proficiency-option">
+                        <input type="radio" name="proficiency" value="Advanced">
+                        <div class="proficiency-card">
+                            <span>Advanced</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
             <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Register</button>
         </form>
         <p class="auth-link">Already have an account? <a href="{{ url_for('login') }}">Login here</a></p>
     </div>
 </div>
+
+<style>
+.proficiency-selection {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+}
+
+.proficiency-option {
+    cursor: pointer;
+}
+
+.proficiency-option input {
+    display: none;
+}
+
+.proficiency-card {
+    padding: 0.85rem 1rem;
+    background: var(--surface-tint);
+    border: 2px solid var(--green-pale);
+    border-radius: var(--r-md);
+    transition: var(--t);
+    color: var(--text-2);
+    text-align: center;
+    font-weight: 600;
+}
+
+.proficiency-option input:checked + .proficiency-card {
+    background: var(--green-pale);
+    border-color: var(--green-base);
+    color: var(--green-dark);
+    box-shadow: var(--clay-sm);
+    transform: translateY(-2px);
+}
+
+.proficiency-card:hover {
+    border-color: var(--green-base);
+    background: var(--bg-alt);
+}
+</style>
 {% endblock %}
 

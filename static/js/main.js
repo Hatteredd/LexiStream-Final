@@ -233,3 +233,56 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 });
+
+
+// ── 9. Navbar hide-on-scroll + page-load fade ──────────────────
+(function () {
+  // Fade page in on load
+  document.body.style.opacity = '0';
+  document.body.style.transition = 'opacity 0.4s ease';
+  window.addEventListener('load', function () {
+    document.body.style.opacity = '1';
+  });
+
+  // Smooth navbar hide/show on scroll
+  var lastY = 0;
+  var navbar = document.querySelector('.navbar');
+  window.addEventListener('scroll', function () {
+    var y = window.scrollY;
+    if (navbar) {
+      if (y > lastY && y > 80) {
+        navbar.style.transform = 'translateY(-100%)';
+      } else {
+        navbar.style.transform = 'translateY(0)';
+      }
+    }
+    lastY = y;
+  }, { passive: true });
+}());
+
+// ── 10. Global button press microinteraction ──────────────────
+document.addEventListener('mousedown', function (e) {
+  var btn = e.target.closest('.btn, .btn-primary, .btn-secondary, .btn-outline, button[type="submit"]');
+  if (btn && !btn.disabled) {
+    btn.style.transition = 'transform 0.1s ease, box-shadow 0.1s ease';
+    btn.style.transform = 'translateY(3px) scale(0.97)';
+  }
+});
+document.addEventListener('mouseup', function (e) {
+  var btn = e.target.closest('.btn, .btn-primary, .btn-secondary, .btn-outline, button[type="submit"]');
+  if (btn) {
+    setTimeout(function () { btn.style.transform = ''; btn.style.transition = ''; }, 150);
+  }
+});
+
+// ── 11. Input focus label lift ────────────────────────────────
+document.querySelectorAll('input, textarea, select').forEach(function (inp) {
+  inp.addEventListener('focus', function () {
+    var lbl = inp.closest('.form-group') && inp.closest('.form-group').querySelector('label');
+    if (lbl) lbl.style.color = 'var(--green-base)';
+  });
+  inp.addEventListener('blur', function () {
+    var lbl = inp.closest('.form-group') && inp.closest('.form-group').querySelector('label');
+    if (lbl) lbl.style.color = '';
+  });
+});

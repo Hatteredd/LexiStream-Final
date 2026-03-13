@@ -1,24 +1,43 @@
-{% extends "base.html" %}
-
-{% block title %}Login - Lexi-Stream{% endblock %}
-
-{% block content %}
+{% extends "base.html" %} {% block title %}Login - Lexi-Stream{% endblock %} {%
+block content %}
 <div class="auth-container">
     <div class="auth-card">
-        <h2>Login</h2>
+        <h2><i class="fas fa-sign-in-alt"></i> Login</h2>
         <form method="POST" action="{{ url_for('login') }}">
             <div class="form-group">
-                <label for="username">Username</label>
-                <input type="text" id="username" name="username" required>
+                <label for="email"><i class="fas fa-envelope"></i> Email</label>
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    required
+                    placeholder="Enter your email address"
+                />
             </div>
             <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password" name="password" required>
+                <label for="password"
+                    ><i class="fas fa-lock"></i> Password</label
+                >
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    required
+                    placeholder="Enter your password"
+                />
             </div>
-            <button type="submit" class="btn btn-primary" style="width: 100%;">Login</button>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                style="width: 100%; margin-top: 1rem"
+            >
+                <i class="fas fa-sign-in-alt"></i> Login
+            </button>
         </form>
-        <p class="auth-link">Don't have an account? <a href="{{ url_for('register') }}">Register here</a></p>
+        <p class="auth-link">
+            Don't have an account?
+            <a href="{{ url_for('register') }}">Register here</a>
+        </p>
     </div>
 </div>
 {% endblock %}
-

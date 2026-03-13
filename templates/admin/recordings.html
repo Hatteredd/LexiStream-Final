@@ -1,13 +1,24 @@
 {% extends "base.html" %}
 
-{% block title %}Manage Recordings - Admin{% endblock %}
-{% block page_title %}Recording Management{% endblock %}
+{% block title %}{% if is_archive %}Archived Recordings{% else %}Manage Recordings{% endif %} - Admin{% endblock %}
+{% block page_title %}{% if is_archive %}Recording Archive{% else %}Recording Management{% endif %}{% endblock %}
 
 {% block content %}
 <div class="admin-header-actions reveal">
-    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
-        <i class="fas fa-arrow-left"></i> Back to Dashboard
-    </a>
+    <div class="btn-group">
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back
+        </a>
+        {% if is_archive %}
+        <a href="{{ url_for('admin_recordings') }}" class="btn btn-primary">
+            <i class="fas fa-microphone"></i> Active Recordings
+        </a>
+        {% else %}
+        <a href="{{ url_for('admin_archived_recordings') }}" class="btn btn-secondary">
+            <i class="fas fa-archive"></i> View Archive
+        </a>
+        {% endif %}
+    </div>
 </div>
 
 {% if recordings %}
@@ -38,11 +49,18 @@
                     <td class="transcript-preview">{{ recording.transcript[:60] if recording.transcript else 'N/A' }}{% if recording.transcript and recording.transcript|length > 60 %}...{% endif %}</td>
                     <td>{{ recording.created_at.strftime('%Y-%m-%d') }}</td>
                     <td class="action-buttons">
+                        {% if is_archive %}
+                        <a href="{{ url_for('admin_restore_recording', recording_id=recording.id) }}" 
+                           class="btn btn-sm btn-primary">
+                            <i class="fas fa-undo"></i> Restore
+                        </a>
+                        {% else %}
                         <a href="{{ url_for('admin_delete_recording', recording_id=recording.id) }}" 
                            class="btn btn-sm btn-danger"
-                           onclick="return confirm('Are you sure you want to delete this recording?')">
-                            <i class="fas fa-trash"></i> Delete
+                           onclick="return confirm('Archive this recording? It can be restored later.')">
+                            <i class="fas fa-archive"></i> Archive
                         </a>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}
@@ -53,8 +71,8 @@
 {% else %}
 <div class="empty-state reveal">
     <i class="fas fa-microphone-slash"></i>
-    <h3>No recordings found</h3>
-    <p>Recordings will appear here as users complete exercises.</p>
+    <h3>{% if is_archive %}Archive is empty{% else %}No recordings found{% endif %}</h3>
+    <p>{% if is_archive %}Deleted recordings will appear here.{% else %}Recordings will appear here as users complete exercises.{% endif %}</p>
 </div>
 {% endif %}
 

@@ -1,149 +1,520 @@
 {% extends "base.html" %}
-
 {% block title %}Welcome - Lexi-Stream{% endblock %}
-
 {% block content %}
-<div class="landing-page">
-    <section class="hero-section reveal">
-        <div class="hero-content">
-            <h1 class="hero-title">Lexi-Stream</h1>
-            <p class="hero-subtitle">Intelligent Phonetic Analysis & Literacy Framework</p>
-            <p class="hero-desc">Master your reading and speaking skills with AI-powered insights, real-time feedback, and personalized learning paths designed for your success.</p>
-            <div class="hero-buttons">
-                <a href="{{ url_for('register') }}" class="btn-get-started">Start Learning Free <i class="fas fa-arrow-right" style="margin-left: 0.5rem;"></i></a>
-                <a href="{{ url_for('login') }}" class="btn-login">Login to Dashboard</a>
-            </div>
-        </div>
-        <div class="hero-decoration">
-            <div class="blob blob-1 floating"></div>
-            <div class="blob blob-2 floating" style="animation-delay: -1s;"></div>
-        </div>
-    </section>
-    
-    <section class="features-section">
-        <h2 class="section-title reveal">Why Choose Lexi-Stream?</h2>
-        <div class="feature-grid">
-            <div class="feature-card reveal">
-                <div class="icon-box"><i class="fas fa-microphone-alt"></i></div>
-                <h3>Speech Recording</h3>
-                <p>Record and analyze your reading exercises with advanced phonetic processing.</p>
-            </div>
-            <div class="feature-card reveal">
-                <div class="icon-box"><i class="fas fa-robot"></i></div>
-                <h3>AI Feedback</h3>
-                <p>Get instant, constructive feedback from our intelligent language model.</p>
-            </div>
-            <div class="feature-card reveal">
-                <div class="icon-box"><i class="fas fa-graduation-cap"></i></div>
-                <h3>Personalized Lessons</h3>
-                <p>Choose from a library of lessons tailored to your specific reading level.</p>
-            </div>
-            <div class="feature-card reveal">
-                <div class="icon-box"><i class="fas fa-chart-line"></i></div>
-                <h3>Progress Tracking</h3>
-                <p>Visualize your improvement over time with detailed performance charts.</p>
-            </div>
-        </div>
-    </section>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
 
-    <section class="cta-section reveal">
-        <div class="cta-card">
-            <h2>Ready to elevate your literacy?</h2>
-            <p>Join thousands of students who are improving their fluency every day.</p>
-            <a href="{{ url_for('register') }}" class="btn btn-secondary btn-large">Join the Community</a>
+<div class="landing-v3">
+
+<!-- HERO -->
+<section class="lv-hero" id="hero">
+  <canvas class="lv-hero__canvas" id="heroCanvas" aria-hidden="true"></canvas>
+  <div class="lv-hero__blobs" aria-hidden="true">
+    <div class="lv-blob lv-blob--a"></div>
+    <div class="lv-blob lv-blob--b"></div>
+    <div class="lv-blob lv-blob--c"></div>
+  </div>
+  <div class="lv-hero__layout">
+    <!-- LEFT: Copy -->
+    <div class="lv-hero__body">
+      <div class="lv-fadein lv-hero__badge" style="--d:0s">
+        <span class="lv-hero__dot"></span> AI-Powered Language Learning
+      </div>
+      <h1 class="lv-fadein lv-hero__title" style="--d:.13s">
+        <span class="lv-grad">Lexi</span><span class="lv-hero__dash">&#8209;</span><span class="lv-grad-alt">Stream</span>
+      </h1>
+      <p class="lv-fadein lv-hero__sub" style="--d:.25s">
+        Intelligent Phonetic Analysis &amp; Literacy Framework
+      </p>
+      <p class="lv-fadein lv-hero__desc" style="--d:.37s">
+        Master your reading and speaking skills with AI-powered insights,
+        real-time feedback, and personalized learning paths designed for your success.
+      </p>
+      <div class="lv-fadein lv-hero__cta" style="--d:.49s">
+        <a href="{{ url_for('register') }}" class="lv-btn-primary lv-ripple">
+          Start Learning Free <i class="fas fa-arrow-right"></i>
+        </a>
+        <a href="{{ url_for('login') }}" class="lv-btn-ghost lv-ripple">
+          <i class="fas fa-sign-in-alt"></i>&nbsp;Login
+        </a>
+      </div>
+      <div class="lv-fadein lv-hero__trust" style="--d:.62s">
+        <span class="lv-trust-item"><i class="fas fa-check-circle"></i> Free Forever</span>
+        <span class="lv-trust-sep"></span>
+        <span class="lv-trust-item"><i class="fas fa-check-circle"></i> No Credit Card</span>
+        <span class="lv-trust-sep"></span>
+        <span class="lv-trust-item"><i class="fas fa-check-circle"></i> 24/7 Available</span>
+      </div>
+    </div>
+
+    <!-- RIGHT: Floating UI preview -->
+    <div class="lv-fadein lv-hero__preview" style="--d:.52s" aria-hidden="true">
+      <div class="lv-preview-main">
+        <div class="lv-preview-header">
+          <div class="lv-preview-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <span class="lv-preview-label">
+            <i class="fas fa-microphone-alt"></i> Speech Analysis
+          </span>
         </div>
-    </section>
+        <div class="lv-preview-wave">
+          <span style="--h:35%"></span><span style="--h:68%"></span>
+          <span style="--h:50%"></span><span style="--h:88%"></span>
+          <span style="--h:42%"></span><span style="--h:72%"></span>
+          <span style="--h:55%"></span><span style="--h:80%"></span>
+          <span style="--h:38%"></span><span style="--h:65%"></span>
+          <span style="--h:58%"></span><span style="--h:45%"></span>
+        </div>
+        <div class="lv-preview-score">
+          <div class="lv-score-ring">
+            <svg viewBox="0 0 60 60" fill="none">
+              <circle cx="30" cy="30" r="24" stroke-width="5"/>
+              <circle cx="30" cy="30" r="24" stroke-width="5"
+                stroke-dasharray="150.8" stroke-dashoffset="24"
+                stroke-linecap="round" transform="rotate(-90 30 30)"
+                class="lv-ring-arc"/>
+            </svg>
+            <span class="lv-ring-val">94%</span>
+          </div>
+          <div class="lv-score-info">
+            <strong>Excellent!</strong>
+            <span>AI Accuracy Score</span>
+          </div>
+        </div>
+      </div>
+      <div class="lv-preview-float lv-pf--a">
+        <div class="lv-pf-icon"><i class="fas fa-chart-line"></i></div>
+        <div class="lv-pf-text">
+          <strong>+12%</strong><span>Weekly progress</span>
+        </div>
+      </div>
+      <div class="lv-preview-float lv-pf--b">
+        <div class="lv-pf-icon"><i class="fas fa-graduation-cap"></i></div>
+        <div class="lv-pf-text">
+          <strong>Lesson 7</strong><span>In progress</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <a href="#stats" class="lv-fadein lv-scroll-cue" style="--d:.80s" aria-label="Scroll down">
+    <span>Explore</span>
+    <div class="lv-scroll-arrow"><i class="fas fa-chevron-down"></i></div>
+  </a>
+</section>
+
+
+<!-- STATS STRIP -->
+<div class="lv-stats-strip lv-reveal" id="stats">
+  <div class="lv-stat-item">
+    <div class="lv-stat-num-wrap">
+      <span class="lv-stat-num" data-target="6">0</span><span class="lv-stat-suf">+</span>
+    </div>
+    <span class="lv-stat-lbl">Core Modules</span>
+  </div>
+  <div class="lv-stat-div"></div>
+  <div class="lv-stat-item">
+    <div class="lv-stat-num-wrap">
+      <span class="lv-stat-num" data-target="100">0</span><span class="lv-stat-suf">%</span>
+    </div>
+    <span class="lv-stat-lbl">Free to Use</span>
+  </div>
+  <div class="lv-stat-div"></div>
+  <div class="lv-stat-item">
+    <div class="lv-stat-num-wrap">
+      <span class="lv-stat-num" data-target="3">0</span><span class="lv-stat-suf">x</span>
+    </div>
+    <span class="lv-stat-lbl">Faster Learning</span>
+  </div>
+  <div class="lv-stat-div"></div>
+  <div class="lv-stat-item">
+    <div class="lv-stat-num-wrap">
+      <span class="lv-stat-num" data-target="24">0</span><span class="lv-stat-suf">/7</span>
+    </div>
+    <span class="lv-stat-lbl">AI Available</span>
+  </div>
 </div>
 
-<style>
-.landing-page {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 2rem 0;
-}
 
-.hero-title {
-    font-size: 5rem;
-    letter-spacing: -0.04em;
-    background: linear-gradient(to bottom, var(--green-dark), var(--green-base));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    margin-bottom: 0.5rem;
-}
+<!-- ABOUT -->
+<section class="lv-about lv-section" id="about">
+  <div class="lv-about__inner">
+    <div class="lv-about__text lv-reveal">
+      <div class="lv-sec-badge">About LexiStream</div>
+      <h2 class="lv-sec-title-left">What is <span class="lv-grad">Lexi-Stream</span>?</h2>
+      <p class="lv-about__lead">
+        LexiStream is a cutting-edge AI-powered literacy platform built to transform
+        how students develop their reading, speaking, and language skills.
+      </p>
+      <p class="lv-about__body">
+        Designed with accessibility and intelligence at its core, LexiStream bridges the gap
+        between traditional language learning and modern AI technology. Whether you are a student
+        improving fluency or tracking personal growth &mdash; LexiStream is your
+        all-in-one language companion.
+      </p>
+      <ul class="lv-checks">
+        <li class="lv-check">
+          <i class="fas fa-check-circle"></i>
+          <span>Real-time speech analysis &amp; AI-driven feedback</span>
+        </li>
+        <li class="lv-check">
+          <i class="fas fa-check-circle"></i>
+          <span>Personalized lessons and adaptive learning paths</span>
+        </li>
+        <li class="lv-check">
+          <i class="fas fa-check-circle"></i>
+          <span>Comprehensive progress analytics &amp; goal tracking</span>
+        </li>
+        <li class="lv-check">
+          <i class="fas fa-check-circle"></i>
+          <span>Built-in grammar, vocabulary &amp; pronunciation tools</span>
+        </li>
+      </ul>
+      <a href="{{ url_for('register') }}" class="lv-btn-primary lv-ripple" style="margin-top:1.75rem;">
+        Get Started Free <i class="fas fa-arrow-right"></i>
+      </a>
+    </div>
 
-.hero-desc {
-    color: var(--text-2);
-    margin-bottom: 2.5rem;
-    font-size: 1.25rem;
-    max-width: 680px;
-    margin-left: auto;
-    margin-right: auto;
-    line-height: 1.6;
-}
+    <div class="lv-about__vis lv-reveal" style="--i:1">
+      <div class="lv-showcase">
+        <div class="lv-showcase__main">
+          <div class="lv-sc-header">
+            <div class="lv-sc-icon-box"><i class="fas fa-microphone-alt"></i></div>
+            <div class="lv-sc-header-text">
+              <strong>Recording Session</strong>
+              <span>Read the passage aloud&hellip;</span>
+            </div>
+            <div class="lv-sc-live"><span></span>Live</div>
+          </div>
+          <div class="lv-sc-wave">
+            <span style="--h:40%"></span><span style="--h:70%"></span>
+            <span style="--h:55%"></span><span style="--h:88%"></span>
+            <span style="--h:45%"></span><span style="--h:78%"></span>
+            <span style="--h:60%"></span><span style="--h:50%"></span>
+            <span style="--h:82%"></span><span style="--h:42%"></span>
+            <span style="--h:66%"></span><span style="--h:54%"></span>
+          </div>
+          <div class="lv-sc-quote">
+            &ldquo;The quick brown fox jumps over the lazy dog&hellip;&rdquo;
+          </div>
+        </div>
+        <div class="lv-showcase__float lv-sf--a">
+          <div class="lv-sf-icon"><i class="fas fa-robot"></i></div>
+          <div class="lv-sf-text">
+            <strong>AI Score: 94%</strong><span>Excellent pronunciation!</span>
+          </div>
+        </div>
+        <div class="lv-showcase__float lv-sf--b">
+          <div class="lv-sf-icon"><i class="fas fa-chart-bar"></i></div>
+          <div class="lv-sf-text">
+            <strong>Progress +12%</strong><span>This week</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-.hero-decoration .blob {
-    position: absolute;
-    width: 300px;
-    height: 300px;
-    background: var(--green-pale);
-    filter: blur(80px);
-    border-radius: 50%;
-    z-index: -1;
-    opacity: 0.4;
-}
 
-.blob-1 { top: -50px; left: -50px; }
-.blob-2 { bottom: -50px; right: -50px; background: var(--peach-pale); }
+<!-- FEATURES -->
+<section class="lv-features lv-section" id="features">
+  <div class="lv-sec-header lv-reveal">
+    <div class="lv-sec-badge">Features</div>
+    <h2 class="lv-sec-title">Why Choose <span class="lv-grad">Lexi-Stream</span>?</h2>
+    <p class="lv-sec-sub">Everything you need to master language &mdash; all in one place.</p>
+  </div>
+  <div class="lv-feat-grid">
+    <div class="lv-feat-card lv-reveal" style="--i:0">
+      <div class="lv-feat-icon"><i class="fas fa-microphone-alt"></i></div>
+      <h3>Speech Recording</h3>
+      <p>Record and analyze reading exercises with advanced phonetic processing for instant accuracy scores.</p>
+      <div class="lv-feat-shine" aria-hidden="true"></div>
+    </div>
+    <div class="lv-feat-card lv-reveal" style="--i:1">
+      <div class="lv-feat-icon"><i class="fas fa-robot"></i></div>
+      <h3>AI Feedback</h3>
+      <p>Get instant, constructive AI feedback that helps you identify mistakes and improve faster every session.</p>
+      <div class="lv-feat-shine" aria-hidden="true"></div>
+    </div>
+    <div class="lv-feat-card lv-reveal" style="--i:2">
+      <div class="lv-feat-icon"><i class="fas fa-graduation-cap"></i></div>
+      <h3>Curated Lessons</h3>
+      <p>Choose from a rich library of lessons tailored to your reading level and specific learning goals.</p>
+      <div class="lv-feat-shine" aria-hidden="true"></div>
+    </div>
+    <div class="lv-feat-card lv-reveal" style="--i:3">
+      <div class="lv-feat-icon"><i class="fas fa-chart-line"></i></div>
+      <h3>Progress Analytics</h3>
+      <p>Visualize your improvement over time with beautiful performance charts and detailed trend insights.</p>
+      <div class="lv-feat-shine" aria-hidden="true"></div>
+    </div>
+    <div class="lv-feat-card lv-reveal" style="--i:4">
+      <div class="lv-feat-icon"><i class="fas fa-spell-check"></i></div>
+      <h3>Grammar Checker</h3>
+      <p>Polish your writing instantly with our AI grammar tool that catches errors and suggests improvements.</p>
+      <div class="lv-feat-shine" aria-hidden="true"></div>
+    </div>
+    <div class="lv-feat-card lv-reveal" style="--i:5">
+      <div class="lv-feat-icon"><i class="fas fa-headphones-alt"></i></div>
+      <h3>Pronunciation Guide</h3>
+      <p>Master pronunciation with our audio tools and real-time comparison to perfect your clarity and accent.</p>
+      <div class="lv-feat-shine" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
 
-.section-title {
-    text-align: center;
-    font-size: 2.5rem;
-    margin-bottom: 3rem;
-    color: var(--green-dark);
-}
 
-.icon-box {
-    width: 64px;
-    height: 64px;
-    background: var(--green-mist);
-    color: var(--green-base);
-    border-radius: var(--r-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.75rem;
-    margin-bottom: 1.5rem;
-    box-shadow: var(--clay-sm);
-}
+<!-- HOW IT WORKS -->
+<section class="lv-how lv-section">
+  <div class="lv-sec-header lv-reveal">
+    <div class="lv-sec-badge">How It Works</div>
+    <h2 class="lv-sec-title">Up &amp; Running in <span class="lv-grad">3 Simple Steps</span></h2>
+  </div>
+  <div class="lv-steps">
+    <div class="lv-step lv-reveal" style="--i:0">
+      <div class="lv-step__num">01</div>
+      <div class="lv-step__icon"><i class="fas fa-user-plus"></i></div>
+      <h3>Create Account</h3>
+      <p>Sign up for free and set up your personalized learning profile in just a few seconds.</p>
+    </div>
+    <div class="lv-step-conn lv-reveal" style="--i:1" aria-hidden="true">
+      <i class="fas fa-long-arrow-alt-right"></i>
+    </div>
+    <div class="lv-step lv-reveal" style="--i:2">
+      <div class="lv-step__num">02</div>
+      <div class="lv-step__icon"><i class="fas fa-book-reader"></i></div>
+      <h3>Pick a Lesson</h3>
+      <p>Browse our curated library and choose a reading or speaking exercise to practice.</p>
+    </div>
+    <div class="lv-step-conn lv-reveal" style="--i:3" aria-hidden="true">
+      <i class="fas fa-long-arrow-alt-right"></i>
+    </div>
+    <div class="lv-step lv-reveal" style="--i:4">
+      <div class="lv-step__num">03</div>
+      <div class="lv-step__icon"><i class="fas fa-trophy"></i></div>
+      <h3>Track Progress</h3>
+      <p>Record sessions, receive AI feedback, and watch your fluency scores climb over time.</p>
+    </div>
+  </div>
+</section>
 
-.cta-section {
-    margin-top: 6rem;
-    text-align: center;
-}
 
-.cta-card {
-    background: var(--green-dark);
-    color: #fff;
-    padding: 5rem 2rem;
-    border-radius: var(--r-xl);
-    box-shadow: var(--clay-card);
-}
+<!-- QUOTE HIGHLIGHT -->
+<div class="lv-quote lv-reveal">
+  <div class="lv-quote__inner">
+    <div class="lv-quote__icon" aria-hidden="true">
+      <i class="fas fa-quote-left"></i>
+    </div>
+    <blockquote class="lv-quote__text">
+      LexiStream empowers every learner with the tools to speak, read, and grow &mdash;
+      bridging the gap between traditional education and the limitless power of modern AI.
+    </blockquote>
+    <p class="lv-quote__source">&#8212; The LexiStream Vision</p>
+  </div>
+</div>
 
-.cta-card h2 {
-    color: #fff;
-    font-size: 2.5rem;
-    margin-bottom: 1rem;
-}
 
-.cta-card p {
-    color: rgba(255,255,255,0.8);
-    font-size: 1.2rem;
-    margin-bottom: 2.5rem;
-}
+<!-- DEVELOPERS -->
+<section class="lv-devs lv-section" id="developers">
+  <div class="lv-sec-header lv-reveal">
+    <div class="lv-sec-badge">The Team</div>
+    <h2 class="lv-sec-title">Meet the <span class="lv-grad">Developers</span></h2>
+    <p class="lv-sec-sub">
+      Built with passion by future engineers from<br>
+      <strong>Technological University of the Philippines &ndash; Taguig</strong>
+    </p>
+    <div class="lv-dev-meta">
+      <span class="lv-meta-chip"><i class="fas fa-university"></i>&nbsp;TUP-Taguig</span>
+      <span class="lv-meta-chip"><i class="fas fa-layer-group"></i>&nbsp;BSIT-S-2A</span>
+      <span class="lv-meta-chip"><i class="fas fa-calendar-alt"></i>&nbsp;A.Y. 2025&ndash;2026</span>
+    </div>
+  </div>
+  <div class="lv-dev-grid">
+    <div class="lv-dev-card lv-reveal" style="--i:0">
+      <div class="lv-dev-glow lv-glow-a" aria-hidden="true"></div>
+      <div class="lv-dev-avatar lv-av-a">
+        <span>P</span>
+        <div class="lv-dev-ring"></div>
+      </div>
+      <h3 class="lv-dev-name">Pabalan</h3>
+      <p class="lv-dev-role">Full-Stack Developer</p>
+      <div class="lv-dev-tags">
+        <span class="lv-dev-tag"><i class="fas fa-server"></i> Backend</span>
+        <span class="lv-dev-tag"><i class="fas fa-palette"></i> UI/UX</span>
+      </div>
+    </div>
+    <div class="lv-dev-card lv-reveal" style="--i:1">
+      <div class="lv-dev-glow lv-glow-b" aria-hidden="true"></div>
+      <div class="lv-dev-avatar lv-av-b">
+        <span>E</span>
+        <div class="lv-dev-ring"></div>
+      </div>
+      <h3 class="lv-dev-name">Estanes</h3>
+      <p class="lv-dev-role">Full-Stack Developer</p>
+      <div class="lv-dev-tags">
+        <span class="lv-dev-tag"><i class="fas fa-database"></i> Database</span>
+        <span class="lv-dev-tag"><i class="fas fa-robot"></i> AI/ML</span>
+      </div>
+    </div>
+    <div class="lv-dev-card lv-reveal" style="--i:2">
+      <div class="lv-dev-glow lv-glow-c" aria-hidden="true"></div>
+      <div class="lv-dev-avatar lv-av-c">
+        <span>M</span>
+        <div class="lv-dev-ring"></div>
+      </div>
+      <h3 class="lv-dev-name">Matabile</h3>
+      <p class="lv-dev-role">Full-Stack Developer</p>
+      <div class="lv-dev-tags">
+        <span class="lv-dev-tag"><i class="fas fa-layer-group"></i> Frontend</span>
+        <span class="lv-dev-tag"><i class="fas fa-chart-bar"></i> Analytics</span>
+      </div>
+    </div>
+    <div class="lv-dev-card lv-reveal" style="--i:3">
+      <div class="lv-dev-glow lv-glow-d" aria-hidden="true"></div>
+      <div class="lv-dev-avatar lv-av-d">
+        <span>O</span>
+        <div class="lv-dev-ring"></div>
+      </div>
+      <h3 class="lv-dev-name">Ocampo</h3>
+      <p class="lv-dev-role">Full-Stack Developer</p>
+      <div class="lv-dev-tags">
+        <span class="lv-dev-tag"><i class="fas fa-microphone"></i> Speech</span>
+        <span class="lv-dev-tag"><i class="fas fa-shield-alt"></i> Security</span>
+      </div>
+    </div>
+  </div>
+  <div class="lv-school-card lv-reveal">
+    <div class="lv-school-icon"><i class="fas fa-university"></i></div>
+    <div class="lv-school-info">
+      <h4>Technological University of the Philippines &ndash; Taguig</h4>
+      <p>Bachelor of Science in Information Technology &nbsp;&middot;&nbsp; Section <strong>BSIT-S-2A</strong></p>
+    </div>
+  </div>
+</section>
 
-@media (max-width: 768px) {
-    .hero-title { font-size: 3.5rem; }
-    .hero-desc { font-size: 1.1rem; }
-}
-</style>
+
+<!-- CTA -->
+<section class="lv-cta lv-section lv-reveal">
+  <div class="lv-cta__card">
+    <div class="lv-cta__glow" aria-hidden="true"></div>
+    <div class="lv-cta__particles" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <div class="lv-sec-badge lv-sec-badge--light">Start Today &mdash; It&rsquo;s Free</div>
+    <h2 class="lv-cta__title">Ready to elevate your literacy?</h2>
+    <p class="lv-cta__body">
+      Join and start improving your reading and speaking fluency every day &mdash;
+      completely free, no credit card needed.
+    </p>
+    <div class="lv-cta__btns">
+      <a href="{{ url_for('register') }}" class="lv-btn-primary lv-btn-light lv-ripple">
+        Create Free Account <i class="fas fa-arrow-right"></i>
+      </a>
+      <a href="{{ url_for('login') }}" class="lv-cta__link">
+        Already have an account? <strong>Login</strong>
+      </a>
+    </div>
+  </div>
+</section>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  /* Scroll progress bar */
+  var bar = document.createElement('div');
+  bar.style.cssText = 'position:fixed;top:0;left:0;height:3px;width:0%;z-index:9999;'
+    + 'background:linear-gradient(90deg,var(--green-dark),var(--green-base),#6dd98c);'
+    + 'border-radius:0 3px 3px 0;transition:width .12s linear;pointer-events:none;'
+    + 'box-shadow:0 0 8px rgba(82,179,105,.5)';
+  document.body.appendChild(bar);
+  window.addEventListener('scroll', function () {
+    var h = document.documentElement;
+    var pct = (h.scrollTop || document.body.scrollTop) / (h.scrollHeight - h.clientHeight) * 100;
+    bar.style.width = Math.min(pct, 100) + '%';
+  }, { passive: true });
+
+  /* Hero canvas particles */
+  var c = document.getElementById('heroCanvas');
+  if (c) {
+    var ctx = c.getContext('2d'), dots = [];
+    function rsz() { c.width = c.offsetWidth; c.height = c.offsetHeight; }
+    rsz();
+    window.addEventListener('resize', rsz);
+    for (var i = 0; i < 60; i++) {
+      dots.push({
+        x: Math.random() * c.width, y: Math.random() * c.height,
+        r: Math.random() * 2 + 0.4,
+        vx: (Math.random() - 0.5) * 0.38, vy: (Math.random() - 0.5) * 0.38,
+        a: Math.random() * 0.42 + 0.08
+      });
+    }
+    (function loop() {
+      ctx.clearRect(0, 0, c.width, c.height);
+      dots.forEach(function (d) {
+        d.x += d.vx; d.y += d.vy;
+        if (d.x < 0 || d.x > c.width)  d.vx *= -1;
+        if (d.y < 0 || d.y > c.height) d.vy *= -1;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(82,179,105,' + d.a + ')';
+        ctx.fill();
+      });
+      requestAnimationFrame(loop);
+    }());
+  }
+
+  /* Scroll reveal */
+  var ro = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('lv-in'); ro.unobserve(e.target); }
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -45px 0px' });
+  document.querySelectorAll('.lv-reveal').forEach(function (el) { ro.observe(el); });
+
+  /* Stats count-up */
+  var co = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting || e.target.dataset.counted) return;
+      e.target.dataset.counted = '1';
+      var tgt = parseInt(e.target.dataset.target, 10), dur = 1800, t0 = null;
+      (function step(ts) {
+        if (!t0) t0 = ts;
+        var p = Math.min((ts - t0) / dur, 1), ease = 1 - Math.pow(1 - p, 3);
+        e.target.textContent = Math.floor(ease * tgt);
+        if (p < 1) requestAnimationFrame(step);
+        else e.target.textContent = tgt;
+      }(performance.now()));
+    });
+  }, { threshold: 0.6 });
+  document.querySelectorAll('.lv-stat-num').forEach(function (el) { co.observe(el); });
+
+  /* Ripple */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.lv-ripple');
+    if (!b) return;
+    var r = b.getBoundingClientRect(), s = Math.max(r.width, r.height);
+    var x = e.clientX - r.left - s / 2, y = e.clientY - r.top - s / 2;
+    var w = document.createElement('span');
+    w.className = 'lv-ripple-wave';
+    w.style.cssText = 'width:' + s + 'px;height:' + s + 'px;left:' + x + 'px;top:' + y + 'px;';
+    b.appendChild(w);
+    setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 700);
+  });
+
+  /* Card tilt micro-interaction */
+  document.querySelectorAll('.lv-feat-card,.lv-dev-card,.lv-step').forEach(function (card) {
+    card.addEventListener('mousemove', function (e) {
+      var r = card.getBoundingClientRect();
+      var x = ((e.clientX - r.left) / r.width  - 0.5) * 10;
+      var y = ((e.clientY - r.top)  / r.height - 0.5) * 10;
+      card.style.transform = 'perspective(700px) rotateX(' + (-y) + 'deg) rotateY(' + x + 'deg) translateY(-6px)';
+    });
+    card.addEventListener('mouseleave', function () { card.style.transform = ''; });
+  });
+}());
+</script>
 {% endblock %}

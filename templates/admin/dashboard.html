@@ -46,6 +46,11 @@
             <h3>Manage Users</h3>
             <p>View and manage user accounts</p>
         </a>
+        <a href="{{ url_for('admin_user_progress') }}" class="management-card">
+            <i class="fas fa-chart-line"></i>
+            <h3>User Progress Report</h3>
+            <p>Detailed statistics and proficiency data</p>
+        </a>
         <a href="{{ url_for('admin_recordings') }}" class="management-card">
             <i class="fas fa-file-audio"></i>
             <h3>Manage Recordings</h3>
@@ -90,30 +95,20 @@
 
         <h2 class="section-title"><i class="fas fa-tools"></i> Platform Controls</h2>
         <div class="management-grid">
-            <div class="management-card" style="border-bottom-color: var(--danger);">
-                <i class="fas fa-trash-alt" style="color: var(--danger);"></i>
-                <h3>Cleanup Recordings</h3>
-                <p>Delete audio files older than 30 days</p>
-                <form action="{{ url_for('admin_cleanup_recordings') }}" method="POST" style="margin-top: 1rem;">
-                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('This will permanently delete older recording files. Continue?')">
-                        Perform Cleanup
-                    </button>
-                </form>
-            </div>
             <div class="management-card" style="border-bottom-color: var(--green-base);">
                 <i class="fas fa-database" style="color: var(--green-base);"></i>
                 <h3>System Snapshot</h3>
                 <p>Download full user & progress report (CSV)</p>
-                <a href="{{ url_for('admin_export_data') }}" class="btn btn-secondary btn-sm" style="margin-top: 1rem; width: 100%; justify-content: center;">
-                    Export System Data
+                <a href="{{ url_for('admin_export_data') }}" class="btn btn-primary btn-sm" style="margin-top: 1rem;">
+                    Generate Report
                 </a>
             </div>
             <div class="management-card" style="border-bottom-color: var(--peach);">
-                <i class="fas fa-shield-alt" style="color: var(--peach);"></i>
-                <h3>Security Overview</h3>
-                <p>Check for inactive accounts & logs</p>
-                <a href="{{ url_for('admin_security_overview') }}" class="btn btn-secondary btn-sm" style="margin-top: 1rem; width: 100%; justify-content: center;">
-                    View Security Audit
+                <i class="fas fa-archive" style="color: var(--peach);"></i>
+                <h3>Recording Archive</h3>
+                <p>View and restore archived recordings</p>
+                <a href="{{ url_for('admin_archived_recordings') }}" class="btn btn-secondary btn-sm" style="margin-top: 1rem;">
+                    View Archive
                 </a>
             </div>
         </div>

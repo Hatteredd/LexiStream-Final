@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}User Details: {{ user.username }} - Admin{% endblock %}
+{% block page_title %}User Progress: {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="admin-header-actions reveal">
+    <div class="btn-group">
+        <a href="{{ url_for('admin_users') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Users
+        </a>
+        <form action="{{ url_for('admin_user_report', user_id=user.id) }}" method="GET" target="_blank" style="display: flex; gap: 0.5rem; align-items: center;">
+            <input type="date" name="start" class="form-control btn-sm" placeholder="Start Date">
+            <input type="date" name="end" class="form-control btn-sm" placeholder="End Date">
+            <button type="submit" class="btn btn-primary btn-sm">
+                <i class="fas fa-file-pdf"></i> Generate Report
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="user-details-grid reveal" style="margin-top: 2rem;">
+    <!-- Stats Cards -->
+    <div class="stats-row" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+        <div class="card stat-card" style="border-left: 4px solid var(--green-base);">
+            <div class="stat-icon" style="color: var(--green-dark);"><i class="fas fa-tachometer-alt"></i></div>
+            <div class="stat-info">
+                <h3>{{ stats.avg_wpm }}</h3>
+                <p>Average WPM</p>
+            </div>
+        </div>
+        <div class="card stat-card" style="border-left: 4px solid #0ea5e9;">
+            <div class="stat-icon" style="color: #0369a1;"><i class="fas fa-clock"></i></div>
+            <div class="stat-info">
+                <h3>{{ stats.total_minutes }}</h3>
+                <p>Total Minutes</p>
+            </div>
+        </div>
+        <div class="card stat-card" style="border-left: 4px solid #f59e0b;">
+            <div class="stat-icon" style="color: #92400e;"><i class="fas fa-star"></i></div>
+            <div class="stat-info">
+                <h3>{{ stats.avg_score }}</h3>
+                <p>Average Score</p>
+            </div>
+        </div>
+        <div class="card stat-card" style="border-left: 4px solid #8b5cf6;">
+            <div class="stat-icon" style="color: #6d28d9;"><i class="fas fa-microphone"></i></div>
+            <div class="stat-info">
+                <h3>{{ stats.total_recordings }}</h3>
+                <p>Total Recordings</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="charts-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+        <div class="card chart-card">
+            <div class="card-header">
+                <h3><i class="fas fa-chart-line"></i> WPM Progress</h3>
+            </div>
+            <div class="card-body">
+                <canvas id="wpmChart" height="250"></canvas>
+            </div>
+        </div>
+        <div class="card chart-card">
+            <div class="card-header">
+                <h3><i class="fas fa-history"></i> Session Durations</h3>
+            </div>
+            <div class="card-body">
+                <canvas id="durationChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Table -->
+    <div class="card history-card">
+        <div class="card-header">
+            <h3><i class="fas fa-list"></i> Full Practice History</h3>
+        </div>
+        <div class="card-body" style="padding: 0;">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Date & Time</th>
+                        <th>Lesson</th>
+                        <th>WPM</th>
+                        <th>Duration</th>
+                        <th>Score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for h in history %}
+                    <tr>
+                        <td>{{ h.date }}</td>
+                        <td>{{ h.lesson_title }}</td>
+                        <td><span class="wpm-value {% if h.wpm >= 100 %}high{% elif h.wpm >= 60 %}medium{% else %}low{% endif %}">{{ h.wpm }}</span></td>
+                        <td>{{ h.duration }}s</td>
+                        <td>
+                            {% if h.score > 0 %}
+                            <div class="stars">
+                                {% for i in range(h.score) %}
+                                <i class="fas fa-star" style="color: #fbbf24; font-size: 0.8rem;"></i>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            N/A
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const labels = {{ chart_data.dates|tojson }};
+    const wpmData = {{ chart_data.wpm|tojson }};
+    const durationData = {{ chart_data.durations|tojson }};
+    const scoreData = {{ chart_data.scores|tojson }};
+
+    // WPM Progress Chart
+    new Chart(document.getElementById('wpmChart'), {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Words Per Minute',
+                data: wpmData,
+                borderColor: '#52b369',
+                backgroundColor: 'rgba(82, 179, 105, 0.1)',
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+
+    // Duration Chart
+    new Chart(document.getElementById('durationChart'), {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Duration (Seconds)',
+                data: durationData,
+                backgroundColor: '#0ea5e9'
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+</script>
+
+<style>
+.stat-card { display: flex; align-items: center; gap: 1rem; padding: 1.5rem; }
+.stat-icon { font-size: 2rem; opacity: 0.8; }
+.stat-info h3 { margin: 0; font-size: 1.5rem; font-weight: 800; }
+.stat-info p { margin: 0; color: var(--text-3); font-size: 0.9rem; font-weight: 600; }
+
+.wpm-value { font-weight: 700; }
+.wpm-value.high { color: #059669; }
+.wpm-value.medium { color: #d97706; }
+.wpm-value.low { color: #dc2626; }
+</style>
+{% endblock %}
