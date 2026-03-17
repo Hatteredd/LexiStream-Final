@@ -20,8 +20,7 @@ SQLALCHEMY_DATABASE_URI = os.getenv(
 SQLALCHEMY_TRACK_MODIFICATIONS = False
 
 # Cohere (for AI feedback on recordings). Set COHERE_API_KEY in .env or environment.
-import os
-COHERE_API_KEY = os.getenv("JJvugVWzYQQ1tVbuIQSS4YTHCqpjRkymUq7pxU4A")
+COHERE_API_KEY = os.getenv("COHERE_API_KEY")
 
 # Application Settings
 UPLOAD_FOLDER = "uploads"

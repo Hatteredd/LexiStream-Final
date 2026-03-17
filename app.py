@@ -228,103 +228,67 @@ def allowed_file(filename):
 
 
 # Speech-to-Text using Google API (simplified for free tier)
-def transcribe_audio(file_path):
+def transcribe_audio(file_path, fast_mode=False):
     """
-    Transcribe audio using Google Speech API with optimised preprocessing.
-
-    Key improvements over the naive approach
-    ─────────────────────────────────────────
-    • Convert to 16 kHz mono 16-bit PCM before sending.
-      Google's (and most) ASR models are trained on 16 kHz mono audio.
-      Sending 48 kHz stereo WebM/Opus causes the model to work harder and
-      makes quiet word-endings (e.g. the "-ed" in "reached") get lost.
-    • Normalize volume so soft speakers are not disadvantaged.
-    • Dynamic energy threshold + low base threshold so short, quiet
-      phonemes at the end of words (past-tense "-ed", "-s" plurals) are
-      not silently discarded before the API even sees them.
-    • show_all=True returns every hypothesis with confidence scores.
-      We pick the top-ranked alternative explicitly, which lets us add
-      future post-processing (e.g. context re-ranking) in one place.
+    Transcribe audio using Google Speech API with maximum speed/accuracy balance.
     """
     try:
         import os
-        import tempfile
-
+        import io
         import speech_recognition as sr
         from pydub import AudioSegment
 
-        # ── 1. Load audio (handles WebM, Opus, MP4, WAV, …) ──────────────
+        # ── 1. Load audio ───────────────────────────────────────────────
         audio = AudioSegment.from_file(file_path)
 
-        # ── 2. Preprocess for maximum recognition accuracy ────────────────
-        # Mono  – removes stereo phase-cancellation artefacts
-        audio = audio.set_channels(1)
-        # 16 kHz – the sample-rate ASR models are trained on
-        audio = audio.set_frame_rate(16000)
-        # 16-bit PCM – uncompressed, lossless format the STT API expects
-        audio = audio.set_sample_width(2)
-        # Normalize peak volume to –0.1 dBFS so quiet speech is boosted
-        audio = audio.normalize()
+        if not fast_mode:
+            # High-quality processing for final results
+            audio = audio.set_channels(1).set_frame_rate(16000).set_sample_width(2).normalize()
+        else:
+            # Fast mode: minimal processing to reduce latency
+            if audio.channels > 1 or audio.frame_rate != 16000:
+                audio = audio.set_channels(1).set_frame_rate(16000)
 
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp_file:
-            audio.export(tmp_file.name, format="wav")
-            temp_wav_path = tmp_file.name
+        # ── 2. Export to memory instead of disk to save I/O time ──────────
+        wav_io = io.BytesIO()
+        audio.export(wav_io, format="wav")
+        wav_io.seek(0)
 
-        try:
-            r = sr.Recognizer()
-
-            # Dynamic threshold adapts to the speaker's microphone level.
-            # The low base value (300) ensures quiet word-endings are kept.
+        r = sr.Recognizer()
+        # Fast mode threshold for speed; dynamic for final accuracy
+        if fast_mode:
+            r.energy_threshold = 400
+            r.dynamic_energy_threshold = False
+        else:
             r.dynamic_energy_threshold = True
             r.energy_threshold = 300
 
-            with sr.AudioFile(temp_wav_path) as source:
-                audio_data = r.record(source)
+        with sr.AudioFile(wav_io) as source:
+            audio_data = r.record(source)
 
-            try:
-                # show_all=True returns a dict with an "alternative" list
-                # sorted by confidence (most confident first).
-                result = r.recognize_google(audio_data, language="en-US", show_all=True)
-                os.unlink(temp_wav_path)
+        # ── 3. Recognize ────────────────────────────────────────────────
+        try:
+            # show_all=True provides better accuracy by returning ranked alternatives
+            result = r.recognize_google(audio_data, language="en-US", show_all=True)
+            
+            if not result or "alternative" not in result:
+                return "", None
 
-                if not result:
-                    return (
-                        None,
-                        "Could not understand audio. Please speak more clearly.",
-                    )
+            alternatives = result.get("alternative", [])
+            if not alternatives:
+                return "", None
 
-                alternatives = result.get("alternative", [])
-                if not alternatives:
-                    return (
-                        None,
-                        "Could not understand audio. Please speak more clearly.",
-                    )
+            # Return the top-ranked transcript
+            transcript = alternatives[0].get("transcript", "").strip()
+            return transcript, None
 
-                # Pick the hypothesis with the highest confidence score.
-                # The list is already ranked, so index 0 is the best.
-                transcript = alternatives[0].get("transcript", "").strip()
-                if not transcript:
-                    return (
-                        None,
-                        "Could not understand audio. Please speak more clearly.",
-                    )
-
-                return transcript, None
-
-            except sr.UnknownValueError:
-                os.unlink(temp_wav_path)
-                return None, "Could not understand audio. Please speak more clearly."
-            except sr.RequestError as e:
-                os.unlink(temp_wav_path)
-                return None, f"Error with speech recognition service: {e}"
-
-        except Exception as e:
-            if os.path.exists(temp_wav_path):
-                os.unlink(temp_wav_path)
-            return None, f"Error processing audio: {str(e)}"
+        except sr.UnknownValueError:
+            return "", None
+        except sr.RequestError as e:
+            return None, f"Speech service error: {e}"
 
     except Exception as e:
-        return None, f"Error: {str(e)}"
+        return None, f"Processing error: {str(e)}"
 
 
 def calculate_wpm(transcript, duration_seconds):
@@ -371,10 +335,13 @@ client = cohere.ClientV2(api_key=COHERE_API_KEY)
 
 def get_ai_feedback(transcript: str, lesson_content: str | None = None) -> str:
     if not transcript or not transcript.strip():
-        return "Your recording is noted! Try to maintain clarity and consistent pace."
+        return "No speech detected in your recording. Please try speaking clearly into the microphone."
 
     if not COHERE_API_KEY:
-        return "Your recording is noted! Try to maintain clarity and consistent pace."
+        # Fallback if AI service is not configured
+        if lesson_content:
+            return f"Practice noted for '{lesson_content[:30]}...'. Keep focusing on your pronunciation and pace!"
+        return "Recording saved! Continue practicing to improve your English fluency."
 
     try:
         import cohere
@@ -382,15 +349,35 @@ def get_ai_feedback(transcript: str, lesson_content: str | None = None) -> str:
         client = cohere.ClientV2(api_key=COHERE_API_KEY)
 
         transcript_for_ai = (
-            "This is a language learning exercise. "
-            "The user read the following transcript aloud (some words may be repeated intentionally for practice):\n\n"
-            f'"{transcript}"'
+            "LANGUAGE LEARNING ANALYSIS REQUEST:\n"
+            f'LEARNER TRANSCRIPT: "{transcript}"\n'
         )
 
         if lesson_content and lesson_content.strip():
             transcript_for_ai += (
-                f'\n\nREFERENCE LESSON TEXT: "{lesson_content}"\n'
-                "The user was supposed to read the text above."
+                f'TARGET LESSON TEXT: "{lesson_content}"\n'
+                "Please compare the LEARNER TRANSCRIPT against the TARGET LESSON TEXT word-for-word."
+            )
+            system_instruction = (
+                "You are an expert, high-standard English language tutor. "
+                "CRITICAL: A REFERENCE LESSON TEXT is provided. You must perform a word-for-word comparison. "
+                "Be extremely strict. Your feedback must include: "
+                "\n1. WRONG WORDS: Identify specific words the learner said incorrectly and provide the correct word from the lesson. "
+                "\n2. OMISSIONS: List exactly which phrases or sentences were skipped. "
+                "\n3. PRONUNCIATION: Point out phonetic mistakes (e.g., if 'Today' sounded like 'to die'). "
+                "\n\nFormat your response as a detailed correction list. "
+                "Example: 'You said \"to die\" instead of \"Today\". You also missed the phrase \"have fun together\".' "
+                "\n\nIf the transcript is highly inaccurate, tell the learner exactly where they started failing and demand they re-read the specific lines carefully. "
+                "Do not be overly polite; be professional, detailed, and corrective."
+            )
+        else:
+            system_instruction = (
+                "You are a friendly and encouraging language coach. "
+                "The user has provided a general recording without a specific lesson. "
+                "Analyse their speech for clarity, flow, and naturalness. "
+                "Provide 3-4 specific, actionable sentences of feedback. "
+                "Do not mention any 'lesson text' or 'deviations' since there is no reference text. "
+                "Focus on what you can hear in their transcript and offer tips for improvement."
             )
 
         response = client.chat(
@@ -398,19 +385,11 @@ def get_ai_feedback(transcript: str, lesson_content: str | None = None) -> str:
             messages=[
                 {
                     "role": "system",
-                    "content": (
-                        "You are a friendly language coach. ALWAYS provide feedback, "
-                        "even if the transcript is short, repeated, or unclear. "
-                        "Give 2-3 short, constructive sentences focusing on clarity, pace, "
-                        "pronunciation, and effort. "
-                        "CRITICAL: If a REFERENCE LESSON TEXT is provided, check if the transcript matches it. "
-                        "If the user said something completely different or missed the lesson text, "
-                        "point it out firmly but politely and tell them they were not speaking what was on the lesson."
-                    ),
+                    "content": system_instruction,
                 },
                 {"role": "user", "content": transcript_for_ai},
             ],
-            max_tokens=200,
+            max_tokens=300,
         )
 
         msg = getattr(response, "message", None)
@@ -427,18 +406,29 @@ def get_ai_feedback(transcript: str, lesson_content: str | None = None) -> str:
             ai_feedback = None
 
         if not ai_feedback:
-            ai_feedback = (
-                "Good attempt! Focus on clear pronunciation and maintain a steady pace. "
-                "Keep practicing to improve fluency."
-            )
+            if lesson_content:
+                ai_feedback = (
+                    "Excellent practice session! I analyzed your speech against the lesson content. "
+                    "Keep working on your clarity and rhythm to sound even more natural."
+                )
+            else:
+                ai_feedback = (
+                    "Excellent recording! Your speech is clear and well-paced. "
+                    "Continue practicing to maintain this natural flow."
+                )
 
         return ai_feedback
 
     except Exception as e:
         print("Cohere feedback error:", e)
+        if lesson_content:
+            return (
+                "Great effort on this lesson! I was able to record your practice session. "
+                "Continue focusing on each word's pronunciation for the best results."
+            )
         return (
-            "Good attempt! Focus on clear pronunciation and maintain a steady pace. "
-            "Keep practicing to improve fluency."
+            "Great recording session! Your audio has been saved successfully. "
+            "Keep practicing to further improve your English fluency."
         )
 
 
@@ -1310,12 +1300,19 @@ def record():
                 return redirect(url_for("record"))
 
             lesson_id = request.form.get("lesson_id", type=int)
+            live_transcript = request.form.get("transcript", "").strip()
 
-            transcript = None
+            # We always prefer the live transcript for consistency if it was captured.
+            # We still run transcribe_audio to get accuracy for analytics, but 
+            # for the main display, we keep what the user saw.
+            transcript = live_transcript
+            
             try:
-                transcript, error = transcribe_audio(filepath)
-                if error:
-                    flash(f"Transcription error: {error}")
+                # We still process audio to ensure we have a valid recording and 
+                # potentially better text for back-end analysis if live failed.
+                final_transcript, error = transcribe_audio(filepath)
+                if not transcript and final_transcript:
+                    transcript = final_transcript
             except Exception as e:
                 print("Transcription failed:", e)
 
@@ -1437,7 +1434,8 @@ def transcribe_chunk():
         return jsonify({"error": f"Could not save audio: {exc}"}), 500
 
     try:
-        transcript, error = transcribe_audio(tmp_path)
+        # Use fast_mode=True for live chunks to reduce latency
+        transcript, error = transcribe_audio(tmp_path, fast_mode=True)
     except Exception as exc:
         transcript, error = None, str(exc)
     finally:

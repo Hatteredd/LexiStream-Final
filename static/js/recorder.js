@@ -45,15 +45,10 @@ var LIMIT =
 
 var WARN_PCT = 0.7; // 70 % → orange
 var DANGER_PCT = 0.9; // 90 % → red + pulse
-var CHUNK_MS = 4000; // timeslice for MediaRecorder (ms) – 4 s gives more
-// phonetic context per recognition pass, which is the
-// single biggest factor in avoiding substitutions like
-// "reached" → "rich" (too little context = ambiguous)
-var SLIDE_WINDOW = 6; // max chunks to include in each backend request
-// (header chunk + 5 recent = ~20 s sliding window)
-var MIN_CHUNKS_TO_SEND = 2; // don't send until we have ≥ 2 chunks (~8 s audio)
-// – a single 4-second clip is too short for context
-var CHUNK_TIMEOUT_MS = 25000; // if a transcription request hasn't resolved in 25 s,
+var CHUNK_MS = 1800; // Snappy timeslice for near-instant feedback (1.8s)
+var MIN_CHUNKS_TO_SEND = 1; // Start transcribing as soon as the first chunk arrives
+var CHUNK_TIMEOUT_MS = 15000; // Lowered timeout for faster recovery (15s)
+var SERVER_WINDOW_SIZE = 6; // Send last ~10-12s of audio to keep requests small and fast
 // unlock transcriptionPending so the next chunk fires
 
 /* ══════════════════════════════════════════════════════════════════════════════
@@ -99,6 +94,7 @@ var audioFileInput = document.getElementById("audioFile");
 var durationInput = document.getElementById("durationInput");
 var progressFill = document.getElementById("recProgressFill");
 var timeLeftLabel = document.getElementById("timeLeftLabel");
+var transcriptInput = document.getElementById("transcriptInput");
 
 /* ══════════════════════════════════════════════════════════════════════════════
    5.  DOM REFERENCES  –  live transcription panel
@@ -257,9 +253,9 @@ function initRecognition() {
       // Silently switch to the backend fallback tier.
       useBackendFallback = true;
       recognitionActive = false;
-      finalTranscriptText = "";
 
-      // Stop the recognition loop so it does not keep retrying
+      // DO NOT clear finalTranscriptText here. We want to keep what we have
+      // and let the server continue from the start of the audio chunks.
       try {
         recognition.stop();
       } catch (e) {
@@ -272,7 +268,7 @@ function initRecognition() {
       if (transcriptPlaceholder) {
         transcriptPlaceholder.style.display = "";
         transcriptPlaceholder.textContent =
-          "Keep speaking \u2014 first transcript appears after ~8 seconds of audio\u2026";
+          "Keep speaking \u2014 first transcript appears after ~4 seconds of audio\u2026";
       }
       if (transcriptCursor) transcriptCursor.classList.add("hidden");
 
@@ -386,47 +382,27 @@ function renderTranscriptTier1(interimText) {
    ══════════════════════════════════════════════════════════════════════════════ */
 
 /**
- * Build the blob to send for live transcription using a sliding window.
- *
- * Why a sliding window instead of the full growing blob?
- * ──────────────────────────────────────────────────────
- * Sending every chunk from the start means the payload grows unboundedly
- * and, crucially, older audio that is already transcribed keeps getting
- * re-sent — wasting bandwidth and confusing the model with repeated context.
- *
- * The sliding window gives Google's ASR a focused, recent ~20-second view:
- *   • chunk[0]          — always included (carries the WebM/Matroska EBML
- *                         header + Tracks block that the decoder needs)
- *   • last (SLIDE_WINDOW-1) chunks — the most recent audio data
- *
- * This provides enough sentence context to disambiguate phonetically similar
- * words (e.g. "reached" vs "rich") without the payload growing forever.
- *
- * @returns {Blob|null}  null when there is not yet enough audio to bother.
+ * Build a compact audio blob for fast transcription.
+ * 
+ * We send only the most recent chunks to keep the payload small (fast upload).
+ * chunk[0] is always included for the WebM header.
  */
 function buildTranscriptionBlob() {
   var n = audioChunks.length;
-
-  // Require a minimum number of chunks before the first request.
-  // A single 4-second clip gives almost no surrounding-word context;
-  // waiting for two chunks (~8 s) dramatically reduces single-word errors.
   if (n < MIN_CHUNKS_TO_SEND) return null;
 
   var windowChunks;
-  if (n <= SLIDE_WINDOW) {
-    // Still within the window — send everything
+  if (n <= SERVER_WINDOW_SIZE) {
     windowChunks = audioChunks;
   } else {
-    // Send header chunk + the most recent (SLIDE_WINDOW - 1) chunks
+    // Send header + last chunks for optimal context/speed balance
     windowChunks = [audioChunks[0]].concat(
-      audioChunks.slice(-(SLIDE_WINDOW - 1)),
+      audioChunks.slice(-(SERVER_WINDOW_SIZE - 1)),
     );
   }
 
   var blob = new Blob(windowChunks, { type: "audio/webm" });
-
-  // Guard against essentially-empty blobs (codec header only, no audio data)
-  if (blob.size < 4000) return null;
+  if (blob.size < 2000) return null;
 
   return blob;
 }
@@ -498,18 +474,24 @@ function sendChunkForTranscription() {
 }
 
 /**
- * Replace the transcript panel content with the full text returned by the
- * backend.  We show it as solid "finalised" text (no interim highlighting
- * because the backend returns a complete phrase at once).
- *
- * @param {string} fullText  Complete transcript from the backend.
+ * Update the UI with the backend transcription result.
+ * 
+ * Uses an intelligent merge to prevent text from 'resetting'
+ * when using sliding audio windows.
  */
-function renderTranscriptTier2(fullText) {
+function renderTranscriptTier2(newWindowText) {
+  if (!newWindowText || !newWindowText.trim()) return;
+
   if (transcriptPlaceholder) {
     transcriptPlaceholder.style.display = "none";
   }
+
+  // Use the new window text to update our persistent transcript
+  // We look for common words at the end of the existing text to merge smoothly.
+  mergeTranscript(newWindowText);
+
   if (finalTranscriptEl) {
-    finalTranscriptEl.textContent = fullText + " ";
+    finalTranscriptEl.textContent = finalTranscriptText + " ";
   }
   if (interimTranscriptEl) {
     interimTranscriptEl.innerHTML = "";
@@ -518,8 +500,40 @@ function renderTranscriptTier2(fullText) {
     transcriptCursor.classList.add("hidden");
   }
 
-  updateWordCount(fullText);
+  updateWordCount(finalTranscriptText);
   scrollTranscriptToBottom();
+}
+
+/**
+ * Merges new window text into the persistent finalTranscriptText.
+ */
+function mergeTranscript(newText) {
+  if (!finalTranscriptText) {
+    finalTranscriptText = newText;
+    return;
+  }
+
+  const existingWords = finalTranscriptText.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+  const newWords = newText.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+  const originalNewWords = newText.split(/\s+/).filter(w => w.length > 0);
+
+  // Find the longest overlap (suffix of existing matching prefix of new)
+  let bestOverlap = 0;
+  const maxSearch = Math.min(existingWords.length, newWords.length, 8); // Look back up to 8 words
+
+  for (let i = 1; i <= maxSearch; i++) {
+    const existingSuffix = existingWords.slice(-i).join(" ");
+    const newPrefix = newWords.slice(0, i).join(" ");
+    if (existingSuffix === newPrefix) {
+      bestOverlap = i;
+    }
+  }
+
+  // Append only the non-overlapping part
+  const toAppend = originalNewWords.slice(bestOverlap).join(" ");
+  if (toAppend) {
+    finalTranscriptText = (finalTranscriptText.trim() + " " + toAppend).trim();
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
@@ -577,7 +591,7 @@ function startLiveTranscription() {
     useBackendFallback = true;
     if (transcriptPlaceholder) {
       transcriptPlaceholder.textContent =
-        "Keep speaking \u2014 first transcript appears after ~8 seconds of audio\u2026";
+        "Keep speaking \u2014 first transcript appears after ~4 seconds of audio\u2026";
     }
     setStatus("\u2699 server mode", false);
   }
@@ -717,6 +731,11 @@ async function startRecording() {
 
     // ── Build the final playback blob and show the save form ─────────────
     mediaRecorder.onstop = function () {
+      // Finalize transcription display before saving
+      if (useBackendFallback && lastBackendTranscript) {
+        finalTranscriptText = lastBackendTranscript;
+      }
+
       var audioBlob = new Blob(audioChunks, { type: "audio/webm" });
       var audioUrl = URL.createObjectURL(audioBlob);
 
@@ -736,6 +755,10 @@ async function startRecording() {
 
       if (durationInput) {
         durationInput.value = Math.min(duration, LIMIT).toFixed(3);
+      }
+
+      if (transcriptInput) {
+        transcriptInput.value = finalTranscriptText.trim();
       }
 
       // Release the microphone

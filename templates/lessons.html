@@ -35,9 +35,6 @@
                 {{ lesson.content }}
             </div>
             <div class="lesson-actions btn-group">
-                <button type="button" class="btn btn-outline lesson-view-btn">
-                    <i class="fas fa-book-open"></i> View Lesson
-                </button>
                 <button class="btn btn-primary" onclick='speakWord({{ lesson.content|tojson }})'>
                     <i class="fas fa-volume-up"></i> Read Aloud
                 </button>

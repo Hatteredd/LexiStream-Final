@@ -353,109 +353,84 @@ limit_sec) %}
         color: var(--warning);
         flex-shrink: 0;
     }
+    /* ── Full Width Layout ── */
+    .record-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 2rem;
+        align-items: center;
+        margin-top: 2rem;
+    }
+
+    .lesson-sticky-wrapper {
+        width: 100%;
+        max-width: 900px;
+    }
+
+    .recorder-column {
+        width: 100%;
+        max-width: 800px;
+    }
+
+    .selected-lesson-card {
+        margin-bottom: 0;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        border-left: none;
+        border-top: 6px solid var(--green-base);
+    }
+
+    .selected-lesson-content {
+        flex: 1;
+        max-height: none;
+        overflow-y: visible;
+        padding: 0;
+    }
+
+    .record-card {
+        margin-bottom: 0;
+        width: 100%;
+    }
 </style>
 
-<div class="record-container">
+<div class="record-container" style="max-width: 1000px;">
     <h1 class="page-title">
         <i class="fas fa-microphone"></i> Speech Recording Hub
     </h1>
 
-    <!-- ── Selected lesson ───────────────────────────────────────────── -->
-    {% if selected_lesson %}
-    <div class="selected-lesson-card">
-        <h2 class="selected-lesson-title">
-            <i class="fas fa-book-open"></i> Practicing: {{
-            selected_lesson.title }}
-        </h2>
-        <div class="selected-lesson-content scroll-box">
-            <p>{{ selected_lesson.content }}</p>
-        </div>
-    </div>
-    {% endif %}
-
-    <!-- ── How it works ──────────────────────────────────────────────── -->
-    <div class="card" style="margin-bottom: 1.75rem">
-        <div class="card-header">
-            <div>
-                <div class="card-title">How this recording screen works</div>
-                <p style="margin: 0; font-size: 0.9rem; color: var(--text-3)">
-                    Use this page to record your speech so Lexi&#8209;Stream can
-                    analyse your pronunciation and fluency.
-                </p>
+    <div class="record-layout">
+        <!-- ── Top Column: Lesson Content ────────────────────────────── -->
+        <div class="lesson-sticky-wrapper">
+            {% if selected_lesson %}
+            <div class="selected-lesson-card reveal">
+                <h2 class="selected-lesson-title">
+                    <i class="fas fa-book-open"></i> Practicing: {{
+                    selected_lesson.title }}
+                </h2>
+                <div class="selected-lesson-content">
+                    <p style="font-size: 1.25rem; line-height: 1.8; text-align: center; padding: 1rem 0;">{{ selected_lesson.content }}</p>
+                </div>
             </div>
+            {% else %}
+            <div class="card reveal" style="padding: 2rem; text-align: center; width: 100%;">
+                <i class="fas fa-info-circle" style="font-size: 2rem; color: var(--green-base); margin-bottom: 1rem; display: block;"></i>
+                <p style="margin: 0; color: var(--text-2);">No specific lesson selected. You can record any general practice here.</p>
+            </div>
+            {% endif %}
         </div>
-        <ol
-            style="
-                margin: 0;
-                padding-left: 1.25rem;
-                color: var(--text-2);
-                font-size: 0.9rem;
-                line-height: 1.85;
-            "
-        >
-            <li>
-                <strong>Allow microphone access</strong> when your browser asks
-                &mdash; this is required for recording.
-            </li>
-            <li>
-                <strong>Click &ldquo;Start Recording&rdquo;</strong> and begin
-                speaking (ideally the lesson text shown above or another
-                practice sentence).
-            </li>
-            <li>
-                <strong>Watch the live transcription panel</strong> below the
-                controls &mdash; each word you say appears in real time so you
-                can confirm Lexi&#8209;Stream is hearing you correctly.
-                <em>Finalised words</em> are shown in solid text; the
-                <strong style="color: var(--green-base)">current word</strong>
-                being recognised is highlighted and underlined.
-            </li>
-            <li>
-                <strong>Watch the timer and progress bar</strong> &mdash;
-                recordings are limited to
-                <strong
-                    >{{ limit_min }} minute{% if limit_min != 1 %}s{% endif %}
-                    ({{ limit_str }})</strong
-                >
-                and will <em>stop automatically</em> when that limit is reached.
-                The bar turns
-                <span style="color: var(--warning); font-weight: 700"
-                    >orange</span
-                >
-                at 70&nbsp;% and
-                <span style="color: var(--danger); font-weight: 700">red</span>
-                at 90&nbsp;% as an early warning.
-            </li>
-            <li>
-                <strong>Click &ldquo;Stop Recording&rdquo;</strong> at any time
-                before the limit; a playback player will appear so you can
-                listen back.
-            </li>
-            <li>
-                <strong>Save the recording</strong> when prompted so it can be
-                analysed and appear in your progress and reviews.
-            </li>
-        </ol>
-    </div>
 
-    <!-- ── Main record card ──────────────────────────────────────────── -->
-    <div class="record-card">
-        <!-- Limit notice banner (inside the card) -->
-        <div class="rec-limit-notice">
-            <i class="fas fa-stopwatch"></i>
-            <span>
-                Maximum recording length:&nbsp;
-                <strong
-                    >{{ limit_min }} minute{% if limit_min != 1 %}s{% endif
-                    %}</strong
-                >
-                <span class="rec-limit-badge">
-                    <i class="fas fa-clock"></i>&nbsp;{{ limit_str }}
-                </span>
-                &nbsp;&mdash;&nbsp;Recording stops automatically when the limit
-                is reached.
-            </span>
-        </div>
+        <!-- ── Bottom Column: Recorder & Transcription ─────────────────── -->
+        <div class="recorder-column reveal">
+            <!-- ── Main record card ──────────────────────────────────────────── -->
+            <div class="record-card">
+                <!-- Limit notice banner (inside the card) -->
+                <div class="rec-limit-notice">
+                    <i class="fas fa-stopwatch"></i>
+                    <span>
+                        Limit:&nbsp;<strong>{{ limit_str }}</strong>
+                    </span>
+                </div>
 
         <div class="recorder-section">
             <!-- Start / Stop buttons -->
@@ -579,15 +554,25 @@ limit_sec) %}
                 value="{{ selected_lesson.id }}"
             />
             {% endif %}
-            <button type="submit" class="btn btn-primary" style="width: 100%">
-                <i class="fas fa-save"></i> Save Recording
-            </button>
+            <input
+                type="hidden"
+                id="transcriptInput"
+                name="transcript"
+            />
+            <div class="btn-group" style="width: 100%; gap: 1rem; margin-top: 1rem;">
+                <button type="submit" class="btn btn-primary" style="flex: 2;">
+                    <i class="fas fa-save"></i> Save Recording
+                </button>
+                <a href="{{ url_for('record', lesson_id=selected_lesson.id if selected_lesson else None) }}" class="btn btn-secondary" style="flex: 1; justify-content: center;">
+                    <i class="fas fa-redo"></i> Redo
+                </a>
+            </div>
         </form>
     </div>
     <!-- /.record-card -->
 
     <!-- ── Tips ──────────────────────────────────────────────────────── -->
-    <div class="tips-section">
+    <div class="tips-section reveal" style="margin-top: 1.5rem;">
         <h3><i class="fas fa-lightbulb"></i> Recording Tips</h3>
         <ul>
             <li>Find a quiet environment to minimise background noise</li>
@@ -598,20 +583,13 @@ limit_sec) %}
             <li>
                 Keep your recording within the
                 <strong>{{ limit_min }}-minute ({{ limit_str }}) limit</strong>
-                &mdash; the progress bar and timer colour-code your remaining
-                time
-            </li>
-            <li>
-                Watch the <strong>Live Transcription</strong> panel as you speak
-                &mdash; if a word appears incorrectly, try pronouncing it more
-                clearly or slowly
-            </li>
-            <li>
-                Practice reading from the lesson materials for the best analysis
-                results
             </li>
         </ul>
     </div>
+</div>
+<!-- /.recorder-column -->
+</div>
+<!-- /.record-layout -->
 </div>
 <!-- /.record-container -->
 

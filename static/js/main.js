@@ -3,6 +3,26 @@
 let voices = [];
 
 /**
+ * Find the best available voice for a given gender.
+ */
+function getBestVoice(gender) {
+  const allVoices = window.speechSynthesis.getVoices();
+  const enVoices = allVoices.filter(v => v.lang.startsWith("en"));
+  const candidates = enVoices.length > 0 ? enVoices : allVoices;
+
+  const MALE_NAMES = ["male", "david", "mark", "james", "alex", "daniel", "google uk english male", "microsoft david"];
+  const FEMALE_NAMES = ["female", "samantha", "zira", "victoria", "hazel", "google uk english female", "microsoft zira"];
+
+  return candidates.find(v => {
+    const name = v.name.toLowerCase();
+    if (gender === "male") {
+      return MALE_NAMES.some(h => name.includes(h));
+    }
+    return FEMALE_NAMES.some(h => name.includes(h));
+  }) || candidates[0];
+}
+
+/**
  * Speak a word using the browser's text-to-speech API.
  * @param {string} word - The word to pronounce
  * @param {string} lang - Language code (default: en-US)
@@ -15,26 +35,10 @@ function speakWord(word, lang, rate) {
     utterance.lang = lang || "en-US";
     utterance.rate = rate || 0.9;
     
-    // ── Try to find a female voice ──
-    const currentVoices = window.speechSynthesis.getVoices();
-    const availableVoices = currentVoices.length > 0 ? currentVoices : voices;
-    
-    if (availableVoices.length > 0) {
-      const langCode = lang || "en-US";
-      const femaleVoice = availableVoices.find(v => {
-        const name = v.name.toLowerCase();
-        return (name.includes('female') || 
-                name.includes('samantha') || 
-                name.includes('zira') || 
-                name.includes('victoria') || 
-                name.includes('hazel') || 
-                name.includes('susan') || 
-                (name.includes('google') && name.includes('english') && !name.includes('male'))) && 
-               v.lang.startsWith(langCode.split('-')[0]);
-      });
-      if (femaleVoice) {
-        utterance.voice = femaleVoice;
-      }
+    const preferredGender = localStorage.getItem("ai_voice_gender") || "female";
+    const voice = getBestVoice(preferredGender);
+    if (voice) {
+      utterance.voice = voice;
     }
 
     window.speechSynthesis.speak(utterance);

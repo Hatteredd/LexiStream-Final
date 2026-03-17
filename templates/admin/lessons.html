@@ -51,7 +51,16 @@
             <tbody>
                 {% for lesson in lessons %}
                 <tr>
-                    <td><strong>{{ lesson.title }}</strong></td>
+                    <td class="lesson-title-cell">
+                        <strong>{{ lesson.title }}</strong>
+                        <div class="lesson-preview-popover">
+                            <div class="preview-popover-content">
+                                <span class="preview-badge">{{ lesson.difficulty }}</span>
+                                <h4>{{ lesson.title }}</h4>
+                                <p>{{ lesson.content[:200] }}{% if lesson.content|length > 200 %}...{% endif %}</p>
+                            </div>
+                        </div>
+                    </td>
                     <td>
                         <span class="badge {% if lesson.difficulty == 'Easy' %}badge-info{% elif lesson.difficulty == 'Medium' %}badge-warning{% else %}badge-danger{% endif %}">
                             {{ lesson.difficulty }}
@@ -136,6 +145,62 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     margin-left: auto;
+}
+
+/* ── Hover Preview ── */
+.lesson-title-cell {
+    position: relative;
+    cursor: help;
+}
+
+.lesson-preview-popover {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    z-index: 1000;
+    width: 300px;
+    padding-bottom: 10px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(10px);
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+}
+
+.lesson-title-cell:hover .lesson-preview-popover {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.preview-popover-content {
+    background: var(--surface);
+    border: 2px solid var(--green-pale);
+    border-radius: var(--r-md);
+    padding: 1.25rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.preview-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--green-base);
+    margin-bottom: 0.5rem;
+}
+
+.preview-popover-content h4 {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+    color: var(--text-1);
+}
+
+.preview-popover-content p {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--text-2);
+    line-height: 1.5;
 }
 </style>
 {% endblock %}

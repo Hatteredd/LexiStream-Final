@@ -126,32 +126,32 @@
 }
 
 [data-theme="dark"] {
-    /* Surfaces: Deep & Distinct Hierarchy */
-    --bg: #060b08;         /* Midnight Forest */
-    --bg-alt: #0a110d;
-    --surface: #111d16;    /* Distinct surface elevation */
-    --surface-tint: #16251c;
+    /* Surfaces: Deeper for higher contrast */
+    --bg: #020403;         /* Almost black green */
+    --bg-alt: #050a07;
+    --surface: #0a140e;    /* Clearly distinct from bg */
+    --surface-tint: #112218;
 
-    /* Green Scale: High Contrast & Vibrancy */
-    --green-dark: #dcfce7;  /* High contrast light green */
-    --green-mid: #86efac;
-    --green-base: #22c55e;  /* Vibrant Emerald */
+    /* Green Scale: Ultra high contrast */
+    --green-dark: #f0fdf4;  /* White-green for headings */
+    --green-mid: #bbf7d0;
+    --green-base: #22c55e;  /* Pure Emerald */
     --green-hover: #4ade80;
     --green-light: #4ade80;
-    --green-pale: #14532d;  /* Deep shadow green */
+    --green-pale: #14532d;
     --green-mist: #064e3b;
 
-    /* Peach: Pops against dark */
+    /* Peach: Bright for CTAs */
     --peach: #fbbf24;
     --peach-hover: #fcd34d;
     --peach-dark: #92400e;
     --peach-pale: #451a03;
 
-    /* Text: Optimized for Readability */
-    --text-1: #ffffff;      /* Pure white primary */
-    --text-2: #e2e8f0;      /* Soft white secondary */
-    --text-3: #94a3b8;      /* Slate-green muted */
-    --text-4: #475569;
+    /* Text: Maximum contrast */
+    --text-1: #ffffff;      /* Pure white */
+    --text-2: #f1f5f9;      /* Very light gray */
+    --text-3: #cbd5e1;      /* Light gray */
+    --text-4: #94a3b8;      /* Muted gray */
 
     /* Enhanced Claymorphism in Dark Mode: More "Glassy" Highlights */
     --clay-card: 
@@ -244,16 +244,6 @@ body {
             135deg,
             var(--bg) 0%,
             var(--bg-alt) 100%
-        ),
-        radial-gradient(
-            ellipse 60% 40% at 100% 0%,
-            rgba(34, 197, 94, 0.12) 0%,
-            transparent 60%
-        ),
-        radial-gradient(
-            ellipse 50% 30% at 0% 100%,
-            rgba(34, 197, 94, 0.08) 0%,
-            transparent 50%
         );
     background-attachment: fixed;
     color: var(--text-1);
@@ -264,17 +254,17 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
+[data-theme="light"] body {
+    background-image: 
+        linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+}
+
 [data-theme="dark"] body {
     background-image:
         linear-gradient(
             135deg,
             #060b08 0%,
-            #0a110d 100%
-        ),
-        radial-gradient(
-            ellipse 60% 40% at 100% 0%,
-            rgba(34, 197, 94, 0.08) 0%,
-            transparent 60%
+            #0a1a12 100%
         );
 }
 
@@ -1128,16 +1118,29 @@ select:focus {
     margin-bottom: 0.75rem;
 }
 .difficulty-easy {
-    background: rgba(82, 179, 105, 0.18);
-    color: #2a6b3c;
+    background: rgba(34, 197, 94, 0.18);
+    color: #166534;
 }
 .difficulty-medium {
-    background: rgba(251, 140, 0, 0.18);
-    color: #7a4200;
+    background: rgba(251, 191, 36, 0.18);
+    color: #92400e;
 }
 .difficulty-hard {
-    background: rgba(229, 57, 53, 0.14);
-    color: #b71c1c;
+    background: rgba(239, 68, 68, 0.14);
+    color: #991b1b;
+}
+
+[data-theme="dark"] .difficulty-easy {
+    background: rgba(34, 197, 94, 0.25);
+    color: #86efac;
+}
+[data-theme="dark"] .difficulty-medium {
+    background: rgba(251, 191, 36, 0.25);
+    color: #fcd34d;
+}
+[data-theme="dark"] .difficulty-hard {
+    background: rgba(239, 68, 68, 0.2);
+    color: #fca5a5;
 }
 
 /* ── 13. FLASH MESSAGES ───────────────────────────────────────── */
@@ -2032,10 +2035,11 @@ select:focus {
 }
 .filter-btn.active {
     background: var(--green-base);
-    color: #fff !important;
+    color: #ffffff !important;
     border-color: var(--green-base);
-    box-shadow: var(--clay-btn-green-hover);
+    box-shadow: 0 4px 12px rgba(34, 197, 94, 0.35);
     transform: translateY(-3px) scale(1.05);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 [data-theme="dark"] .filter-btn {
@@ -2048,7 +2052,8 @@ select:focus {
     background: var(--green-base);
     color: #ffffff !important;
     border-color: var(--green-base);
-    box-shadow: 0 0 20px rgba(34, 197, 94, 0.4);
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 .lessons-grid {
@@ -2082,12 +2087,12 @@ select:focus {
 .lesson-content {
     flex: 1;
     color: var(--text-2);
-    font-size: 0.9rem;
-    line-height: 1.65;
-    margin-bottom: 1.25rem;
+    font-size: 0.95rem;
+    line-height: 1.7;
+    margin-bottom: 1.5rem;
     overflow: hidden;
     display: -webkit-box;
-    -webkit-line-clamp: 3;
+    -webkit-line-clamp: 5; /* Show more lines instantly */
     -webkit-box-orient: vertical;
 }
 .lesson-actions {
@@ -2328,15 +2333,21 @@ select:focus {
     padding: 0;
     border: none;
     border-radius: 50%;
-    background: rgba(82, 179, 105, 0.16);
-    color: var(--green-dark);
+    background: var(--green-base);
+    color: #ffffff;
     cursor: pointer;
     transition: var(--t);
-    box-shadow: 0 3px 0 rgba(27, 67, 50, 0.18);
+    box-shadow: 0 3px 0 rgba(10, 28, 18, 0.3);
 }
 .speak-btn:hover {
-    background: rgba(82, 179, 105, 0.28);
-    transform: scale(1.08);
+    background: var(--green-hover);
+    transform: scale(1.1);
+}
+
+[data-theme="dark"] .speak-btn {
+    background: var(--green-base);
+    color: #ffffff;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.5);
 }
 .speak-btn:active {
     transform: scale(0.95) translateY(2px);

@@ -5,10 +5,13 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>{% block title %}Lexi-Stream{% endblock %}</title>
         <script>
-            /* ── Immediate Theme Application ─────────────── */
+            /* ── Immediate Theme & Voice Application ─────────────── */
             (function () {
                 const savedTheme = localStorage.getItem("theme") || "light";
                 document.documentElement.setAttribute("data-theme", savedTheme);
+                
+                const savedVoice = localStorage.getItem("ai_voice_gender") || "female";
+                document.documentElement.setAttribute("data-voice", savedVoice);
             })();
         </script>
         <link
@@ -248,6 +251,11 @@
                         <i class="fas fa-moon sun-icon"></i>
                         <i class="fas fa-sun moon-icon"></i>
                     </button>
+
+                    <button id="voiceToggle" class="theme-toggle-btn" title="Switch AI Voice">
+                        <i class="fas fa-venus female-icon"></i>
+                        <i class="fas fa-mars male-icon"></i>
+                    </button>
                 </div>
             </div>
         </header>
@@ -440,6 +448,10 @@
             
             [data-theme="dark"] .sun-icon { display: none; }
             [data-theme="light"] .moon-icon { display: none; }
+
+            /* ── Voice Toggle Icons ── */
+            [data-voice="male"] .female-icon { display: none; }
+            [data-voice="female"] .male-icon { display: none; }
 
             /* ── Nav-logo icon micro bounce ──────────────────────── */
             .nav-logo-icon {
@@ -663,6 +675,31 @@
                     document.documentElement.setAttribute("data-theme", newTheme);
                     localStorage.setItem("theme", newTheme);
                 });
+
+                const voiceToggle = document.getElementById("voiceToggle");
+                if (voiceToggle) {
+                    voiceToggle.addEventListener("click", () => {
+                        const currentVoice = document.documentElement.getAttribute("data-voice") || "female";
+                        const newVoice = currentVoice === "female" ? "male" : "female";
+                        
+                        document.documentElement.setAttribute("data-voice", newVoice);
+                        localStorage.setItem("ai_voice_gender", newVoice);
+                        
+                        // Optional: Speak a confirmation
+                        if ("speechSynthesis" in window) {
+                            window.speechSynthesis.cancel();
+                            const msg = new SpeechSynthesisUtterance("Voice switched to " + newVoice);
+                            msg.rate = 1.1;
+                            
+                            // Use the new voice immediately
+                            if (typeof getBestVoice === "function") {
+                                msg.voice = getBestVoice(newVoice);
+                            }
+                            
+                            window.speechSynthesis.speak(msg);
+                        }
+                    });
+                }
             })();
         </script>
 

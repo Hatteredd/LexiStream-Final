@@ -95,14 +95,17 @@ endblock %} {% block content %}
         margin-bottom: 1.1rem;
     }
     .vc-preset-btn {
+        flex: 1;
+        min-width: 140px;
+        justify-content: center;
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
         background: var(--surface);
         border: 1.5px solid var(--green-pale);
         border-radius: var(--r-sm);
-        padding: 0.38rem 0.85rem;
-        font-size: 0.82rem;
+        padding: 0.6rem 0.85rem;
+        font-size: 0.9rem;
         font-weight: 700;
         color: var(--text-2);
         cursor: pointer;
@@ -232,46 +235,47 @@ endblock %} {% block content %}
         -webkit-appearance: none;
         appearance: none;
         width: 100%;
-        height: 5px;
-        background: linear-gradient(
-            90deg,
-            var(--green-base) var(--fill, 50%),
-            var(--green-mist) var(--fill, 50%)
-        );
+        height: 6px;
+        background: var(--green-mist);
         border-radius: 99px;
         outline: none;
         cursor: pointer;
-        transition: background 0.15s;
+        position: relative;
+        overflow: hidden; /* This creates the "fill" effect automatically */
+    }
+    .vc-range::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 99px;
     }
     .vc-range::-webkit-slider-thumb {
         -webkit-appearance: none;
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
         border-radius: 50%;
         background: var(--green-base);
         border: 2px solid #fff;
-        box-shadow: 0 1px 5px rgba(45, 106, 79, 0.35);
+        box-shadow: -1007px 0 0 1000px var(--green-base); /* CSS trick for fill */
         cursor: grab;
-        transition:
-            transform 0.15s,
-            box-shadow 0.15s;
+        margin-top: -5px; /* Centers thumb on track */
+        transition: transform 0.15s;
     }
-    .vc-range::-webkit-slider-thumb:hover {
-        transform: scale(1.25);
-        box-shadow: 0 2px 8px rgba(45, 106, 79, 0.45);
-    }
-    .vc-range::-webkit-slider-thumb:active {
-        cursor: grabbing;
-        transform: scale(1.1);
+    .vc-range::-moz-range-track {
+        height: 6px;
+        background: var(--green-mist);
+        border-radius: 99px;
     }
     .vc-range::-moz-range-thumb {
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
         border-radius: 50%;
         background: var(--green-base);
         border: 2px solid #fff;
-        box-shadow: 0 1px 5px rgba(45, 106, 79, 0.35);
         cursor: grab;
+    }
+    .vc-range::-moz-range-progress {
+        background: var(--green-base);
+        height: 6px;
+        border-radius: 99px;
     }
     .vc-range-val {
         font-size: 0.8rem;
@@ -763,62 +767,17 @@ endblock %} {% block content %}
                     </span>
                 </div>
 
-                <!-- ── Presets ── -->
+                <!-- ── Voice Selection ── -->
                 <div class="vc-presets" id="vcPresets">
-                    <button class="vc-preset-btn active" data-preset="normal">
-                        <span class="vc-emoji">🎙️</span> Normal
+                    <button class="vc-preset-btn active" data-preset="female">
+                        <span class="vc-emoji">👩</span> Female Voice
                     </button>
-                    <button class="vc-preset-btn" data-preset="deep-male">
-                        <span class="vc-emoji">👨</span> Deep Male
-                    </button>
-                    <button class="vc-preset-btn" data-preset="high-female">
-                        <span class="vc-emoji">👩</span> High Female
-                    </button>
-                    <button class="vc-preset-btn" data-preset="child">
-                        <span class="vc-emoji">👧</span> Child
-                    </button>
-                    <button class="vc-preset-btn" data-preset="robot">
-                        <span class="vc-emoji">🤖</span> Robot
-                    </button>
-                    <button class="vc-preset-btn" data-preset="narrator">
-                        <span class="vc-emoji">📖</span> Narrator
-                    </button>
-                    <button class="vc-preset-btn" data-preset="slow">
-                        <span class="vc-emoji">🐢</span> Slow
-                    </button>
-                    <button class="vc-preset-btn" data-preset="fast">
-                        <span class="vc-emoji">⚡</span> Fast
+                    <button class="vc-preset-btn" data-preset="male">
+                        <span class="vc-emoji">👨</span> Male Voice
                     </button>
                 </div>
 
                 <hr class="vc-divider" />
-
-                <!-- ── Gender filter + Voice dropdown ── -->
-                <div class="vc-controls-row">
-                    <div class="vc-control">
-                        <span class="vc-control-label">Filter by gender</span>
-                        <div class="vc-gender-btns" id="vcGenderBtns">
-                            <button
-                                class="vc-gender-btn active"
-                                data-gender="all"
-                            >
-                                All
-                            </button>
-                            <button class="vc-gender-btn" data-gender="female">
-                                ♀ Female
-                            </button>
-                            <button class="vc-gender-btn" data-gender="male">
-                                ♂ Male
-                            </button>
-                        </div>
-                    </div>
-                    <div class="vc-control vc-control--grow">
-                        <span class="vc-control-label">Voice</span>
-                        <select id="vcVoiceSelect" class="vc-select">
-                            <option value="-1">⏳ Loading voices…</option>
-                        </select>
-                    </div>
-                </div>
 
                 <hr class="vc-divider" />
 
@@ -1054,7 +1013,7 @@ endblock %} {% block content %}
             <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i> Finish &amp; go back
             </a>
-            <a href="{{ url_for('record') }}" class="btn btn-primary">
+            <a href="{{ url_for('record', lesson_id=recording.lesson_id if recording.lesson_id else None) }}" class="btn btn-primary">
                 <i class="fas fa-microphone"></i> Record again
             </a>
             <a href="{{ url_for('recordings') }}" class="btn btn-secondary">
@@ -1086,14 +1045,8 @@ endblock %} {% block content %}
 
         /* ── 2. Preset definitions ───────────────────────────────────────── */
         var PRESETS = {
-            normal: { pitch: 1.0, rate: 0.9, gender: "auto" },
-            "deep-male": { pitch: 0.6, rate: 0.82, gender: "male" },
-            "high-female": { pitch: 1.55, rate: 1.0, gender: "female" },
-            child: { pitch: 1.75, rate: 1.1, gender: "female" },
-            robot: { pitch: 0.3, rate: 0.75, gender: "auto" },
-            narrator: { pitch: 0.85, rate: 0.78, gender: "male" },
-            slow: { pitch: 1.0, rate: 0.55, gender: "auto" },
-            fast: { pitch: 1.0, rate: 1.45, gender: "auto" },
+            female: { pitch: 1.1, rate: 0.9, gender: "female" },
+            male: { pitch: 1.0, rate: 0.9, gender: "male" },
         };
 
         /* ── 3. Female / Male name heuristics ────────────────────────────── */
@@ -1190,20 +1143,19 @@ endblock %} {% block content %}
                 })
             )
                 return "male";
-            return "other";
+            return "female"; // Default to female if unsure
         }
 
         /* ── 4. State ────────────────────────────────────────────────────── */
         var allVoices = []; // all English voices from the browser
         var filteredVoices = []; // voices currently shown in the dropdown
-        var currentGender = "all";
-        var currentPreset = "normal";
+        var currentGender = localStorage.getItem("ai_voice_gender") || "female";
+        var currentPreset = currentGender;
         var isPlaying = false;
 
         /* ── 5. DOM refs ─────────────────────────────────────────────────── */
         var feedbackText =
             (document.getElementById("aiFeedbackText") || {}).textContent || "";
-        var voiceSelect = document.getElementById("vcVoiceSelect");
         var pitchRange = document.getElementById("vcPitch");
         var rateRange = document.getElementById("vcRate");
         var volumeRange = document.getElementById("vcVolume");
@@ -1222,52 +1174,9 @@ endblock %} {% block content %}
                 return v.lang.toLowerCase().startsWith("en");
             });
             if (allVoices.length === 0) allVoices = raw;
-            rebuildDropdown();
-        }
 
-        function rebuildDropdown() {
-            if (!voiceSelect) return;
-
-            if (currentGender === "all") {
-                filteredVoices = allVoices.slice();
-            } else {
-                filteredVoices = allVoices.filter(function (v) {
-                    return guessGender(v) === currentGender;
-                });
-                // If filter yields nothing, fall back to all voices
-                if (filteredVoices.length === 0) {
-                    filteredVoices = allVoices.slice();
-                }
-            }
-
-            // Remember previously selected index so we can try to keep it
-            var prevName = voiceSelect.options[voiceSelect.selectedIndex]
-                ? voiceSelect.options[voiceSelect.selectedIndex].text
-                : "";
-
-            voiceSelect.innerHTML = "";
-            filteredVoices.forEach(function (v, idx) {
-                var genderTag = guessGender(v);
-                var glyph =
-                    genderTag === "female"
-                        ? "♀ "
-                        : genderTag === "male"
-                          ? "♂ "
-                          : "◆ ";
-                var opt = document.createElement("option");
-                opt.value = idx;
-                opt.textContent = glyph + v.name + " (" + v.lang + ")";
-                if (v.name === prevName) opt.selected = true;
-                voiceSelect.appendChild(opt);
-            });
-
-            if (voiceSelect.options.length === 0) {
-                var fallback = document.createElement("option");
-                fallback.value = -1;
-                fallback.textContent =
-                    "⚠ No voices found — using browser default";
-                voiceSelect.appendChild(fallback);
-            }
+            // Initial UI state - ensure voice gender matches preference
+            applyPreset(currentGender);
         }
 
         // Chrome needs onvoiceschanged; Firefox & Safari populate synchronously
@@ -1289,9 +1198,6 @@ endblock %} {% block content %}
             pitchVal.textContent = p.pitch.toFixed(2);
             rateVal.textContent = p.rate.toFixed(2);
 
-            updateRangeFill(pitchRange);
-            updateRangeFill(rateRange);
-
             // Update gender filter if the preset has a preference
             if (p.gender !== "auto") {
                 setGender(p.gender);
@@ -1302,36 +1208,20 @@ endblock %} {% block content %}
                 btn.classList.toggle("active", btn.dataset.preset === key);
             });
 
-            // If currently playing, restart with new settings
+            // If currently playing, restart with new settings to hear changes
             if (isPlaying) {
                 speak();
             }
         }
 
-        /* ── 8. Gender filter ────────────────────────────────────────────── */
+        /* ── 8. Gender selection ────────────────────────────────────────────── */
         function setGender(gender) {
             currentGender = gender;
-            document.querySelectorAll(".vc-gender-btn").forEach(function (btn) {
-                btn.classList.toggle("active", btn.dataset.gender === gender);
-            });
-            rebuildDropdown();
         }
 
-        /* ── 9. Slider fill (visual gradient) ───────────────────────────── */
-        function updateRangeFill(input) {
-            var min = parseFloat(input.min);
-            var max = parseFloat(input.max);
-            var val = parseFloat(input.value);
-            var pct = (((val - min) / (max - min)) * 100).toFixed(1) + "%";
-            input.style.setProperty("--fill", pct);
-        }
-
-        [pitchRange, rateRange, volumeRange].forEach(function (el) {
-            if (el) updateRangeFill(el);
-        });
-
-        /* ── 10. Speak ───────────────────────────────────────────────────── */
+        /* ── 9. Speak ───────────────────────────────────────────────────── */
         function speak() {
+            if (!("speechSynthesis" in window)) return;
             window.speechSynthesis.cancel();
 
             var text = feedbackText.trim();
@@ -1342,13 +1232,15 @@ endblock %} {% block content %}
             utterance.rate = parseFloat(rateRange.value);
             utterance.volume = parseFloat(volumeRange.value);
 
-            // Pick the selected voice
-            var selIdx = parseInt(voiceSelect.value, 10);
-            if (selIdx >= 0 && filteredVoices[selIdx]) {
-                utterance.voice = filteredVoices[selIdx];
-                utterance.lang = filteredVoices[selIdx].lang;
-            } else {
-                utterance.lang = "en-US";
+            // Automatically find the best voice for the selected gender
+            // We search for names containing hints
+            var bestVoice = allVoices.find(function (v) {
+                return guessGender(v) === currentGender;
+            });
+
+            if (bestVoice) {
+                utterance.voice = bestVoice;
+                utterance.lang = bestVoice.lang;
             }
 
             utterance.onstart = function () {
@@ -1407,52 +1299,28 @@ endblock %} {% block content %}
             });
         });
 
-        // Gender filter buttons
-        document.querySelectorAll(".vc-gender-btn").forEach(function (btn) {
-            btn.addEventListener("click", function () {
-                setGender(btn.dataset.gender);
-                // Clear the preset's gender preference so user's choice sticks
-                document
-                    .querySelectorAll(".vc-preset-btn")
-                    .forEach(function (pb) {
-                        pb.classList.remove("active");
-                    });
-            });
-        });
-
-        // Sliders — update displayed value + gradient fill in real time
+        // Sliders — update displayed value in real time
         pitchRange.addEventListener("input", function () {
             pitchVal.textContent = parseFloat(this.value).toFixed(2);
-            updateRangeFill(this);
             // Deselect any active preset (user is customising manually)
             document.querySelectorAll(".vc-preset-btn").forEach(function (btn) {
                 btn.classList.remove("active");
             });
+            if (isPlaying) speak();
         });
 
         rateRange.addEventListener("input", function () {
             rateVal.textContent = parseFloat(this.value).toFixed(2);
-            updateRangeFill(this);
             document.querySelectorAll(".vc-preset-btn").forEach(function (btn) {
                 btn.classList.remove("active");
             });
+            if (isPlaying) speak();
         });
 
         volumeRange.addEventListener("input", function () {
             volumeVal.textContent = parseFloat(this.value).toFixed(2);
-            updateRangeFill(this);
+            if (isPlaying) speak();
         });
-
-        // Voice dropdown change — deselect any active preset
-        if (voiceSelect) {
-            voiceSelect.addEventListener("change", function () {
-                document
-                    .querySelectorAll(".vc-preset-btn")
-                    .forEach(function (btn) {
-                        btn.classList.remove("active");
-                    });
-            });
-        }
 
         // Stop TTS when user leaves the page
         window.addEventListener("pagehide", function () {
@@ -1466,7 +1334,7 @@ endblock %} {% block content %}
         });
 
         /* ── 12. Init ────────────────────────────────────────────────────── */
-        applyPreset("normal");
+        applyPreset(currentPreset);
     })();
 </script>
 {% endblock %}
